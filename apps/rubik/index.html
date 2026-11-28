@@ -62,6 +62,21 @@
     .moves-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
     .hint { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
 
+    /* Layer (tầng) */
+    .layer { margin: 22px 0 8px; padding-left: 12px; border-left: 5px solid #fdba74; }
+    .layer.layer-done { border-left-color: #22c55e; }
+    .layer-head { display: flex; gap: 12px; align-items: flex-start; background: linear-gradient(135deg, #ffedd5, #fef9c3); border-radius: var(--radius); padding: 12px 14px; }
+    .layer-done .layer-head { background: linear-gradient(135deg, #dcfce7, #ecfccb); }
+    .layer-head svg { width: 64px; height: 64px; flex: none; }
+    .layer-no { font-size: 14px; font-weight: 800; letter-spacing: .06em; color: var(--orange-d); }
+    .layer-done .layer-no { color: #15803d; }
+    .layer-name { font-size: 22px; font-weight: 800; line-height: 1.15; }
+    .layer-goal { font-size: 16px; color: #374151; margin-top: 2px; }
+    .layer-star { font-size: 15px; font-weight: 800; margin-top: 4px; }
+    .layer .card { margin: 10px 0; }
+    .blink { animation: blink 1.4s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: .45; } }
+
     /* Step */
     .step { padding: 0; overflow: hidden; }
     .step-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: none; border: 0; width: 100%; text-align: left; color: inherit; }
@@ -303,7 +318,13 @@
   var PUZZLES = {
     '2x2': {
       n: 2, puzzle: '2x2x2',
-      intro: '<div class="big">🧊</div><p><b>Rubik 2x2</b> chỉ có <b>3 bước</b> và <b>2 thần chú</b>. Học xong 2x2, con sẽ dùng lại 2 thần chú này cho Rubik 3x3 đó!<br>Luôn giữ <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
+      intro: '<div class="big">🧊</div><p>Rubik 2x2 có <b>2 tầng</b>. Con giải <b>từng tầng</b>, từ dưới lên trên: xong <b>Tầng 1</b> (tầng trắng ở dưới) rồi mới làm <b>Tầng 2</b> (tầng vàng ở trên).<br>Luôn giữ <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>. Học xong 2x2, con dùng lại y hệt các thần chú này cho Rubik 3x3!</p>',
+      layers: [
+        { no: 1, name: 'Tầng dưới (màu trắng)', emoji: '🤍', steps: [0],
+          goal: 'Mặt đáy toàn màu trắng, hàng dưới cùng của các mặt bên cùng màu với nhau.' },
+        { no: 2, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [1, 2],
+          goal: 'Làm 2 bước: đưa góc vàng về đúng nhà, rồi xoay cho màu vàng lên trên. Xong là giải xong khối!' }
+      ],
       steps: [
         {
           emoji: '🤍', title: 'Làm mặt trắng', sub: 'Thần chú 1',
@@ -348,7 +369,15 @@
     },
     '3x3': {
       n: 3, puzzle: '3x3x3',
-      intro: '<div class="big">🧩</div><p><b>Rubik 3x3</b> có <b>8 bước</b>. Mỗi mặt có 1 ô <b>tâm</b> ở giữa, ô tâm không bao giờ đổi chỗ: tâm màu gì thì mặt đó là màu đó.<br>Từ bước 2 trở đi: <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
+      intro: '<div class="big">🧩</div><p>Rubik 3x3 có <b>3 tầng</b>. Con giải <b>từng tầng</b>, từ dưới lên trên: <b>Tầng 1</b> (dưới, trắng) → <b>Tầng 2</b> (giữa) → <b>Tầng 3</b> (trên, vàng). Xong tầng nào thì không phá tầng đó nữa.<br>Mỗi mặt có 1 ô <b>tâm</b> ở giữa, ô tâm không bao giờ đổi chỗ: tâm màu gì thì mặt đó là màu đó. Từ bước 2 trở đi: <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
+      layers: [
+        { no: 1, name: 'Tầng dưới (màu trắng)', emoji: '🤍', steps: [0, 1, 2],
+          goal: 'Mặt đáy toàn màu trắng, hàng dưới cùng của 4 mặt bên trùng màu tâm. Làm 3 bước: cạnh trắng trước, góc trắng sau.' },
+        { no: 2, name: 'Tầng giữa', emoji: '🎯', steps: [3],
+          goal: 'Hàng giữa của 4 mặt bên trùng màu tâm. Chỉ 1 bước: đưa 4 cạnh vào tầng giữa.' },
+        { no: 3, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [4, 5, 6, 7],
+          goal: 'Mặt trên toàn màu vàng, hàng trên cùng trùng màu. Làm 4 bước: cạnh vàng trước (bước 5, 6), góc vàng sau (bước 7, 8). 2 bước cuối giống hệt 2x2!' }
+      ],
       steps: [
         {
           emoji: '🌼', title: 'Bông hoa cúc', sub: 'Tự làm, không cần thần chú',
@@ -389,7 +418,7 @@
           demos: [DEMO_CORNER]
         },
         {
-          emoji: '🎯', title: 'Tầng giữa', sub: '2 thần chú: sang phải, sang trái',
+          emoji: '🎯', title: 'Đưa 4 cạnh vào giữa', sub: '2 thần chú: sang phải, sang trái',
           goal: 'Tầng dưới và tầng giữa đều đúng màu.',
           tips: [
             'Tìm 1 cạnh ở tầng trên <b>không có màu vàng</b>.',
@@ -489,9 +518,40 @@
     }).join('');
   }
 
+  /* Hình mặt trước: tầng đã xong tô màu, tầng đang làm tô cam nhấp nháy, tầng chưa làm màu xám */
+  function layerPic(n, layerNo) {
+    var s = 48 / n, out = '<svg viewBox="0 0 60 60" aria-hidden="true"><rect x="3" y="3" width="54" height="54" rx="9" fill="#1f2937"/>';
+    for (var r = 0; r < n; r++) {
+      var fromBottom = n - r; // 1 = hàng dưới cùng
+      var fill = fromBottom < layerNo ? '#22c55e' : fromBottom === layerNo ? '#fb923c' : '#e5e7eb';
+      for (var c = 0; c < n; c++) {
+        out += '<rect x="' + (6 + c * s + 1.5) + '" y="' + (6 + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + fill + '"' +
+          (fromBottom === layerNo ? ' class="blink"' : '') + '/>';
+      }
+    }
+    return out + '</svg>';
+  }
+
   function renderSteps() {
     var P = PUZZLES[current], html = '';
-    P.steps.forEach(function (st, i) {
+    P.layers.forEach(function (L) {
+      var nDone = L.steps.filter(function (i) { return progress[current].indexOf(i) > -1; }).length;
+      var all = nDone === L.steps.length;
+      html += '<div class="layer' + (all ? ' layer-done' : '') + '">' +
+        '<div class="layer-head">' + layerPic(P.n, L.no) +
+          '<div class="layer-txt"><div class="layer-no">TẦNG ' + L.no + ' / ' + P.layers.length + '</div>' +
+          '<div class="layer-name">' + L.emoji + ' ' + L.name + '</div>' +
+          '<div class="layer-goal">' + L.goal + '</div>' +
+          '<div class="layer-star">' + (all ? '✅ Con đã xong tầng ' + L.no + '!' : '⭐ ' + nDone + '/' + L.steps.length + ' bước') + '</div></div>' +
+        '</div>';
+      L.steps.forEach(function (i) { html += stepHtml(P, i); });
+      html += '</div>';
+    });
+    document.getElementById('steps').innerHTML = html;
+  }
+
+  function stepHtml(P, i) {
+      var st = P.steps[i], html = '';
       var done = progress[current].indexOf(i) > -1;
       html += '<section class="card step' + (done ? ' done' : '') + '" id="step-' + i + '">' +
         '<button class="step-head" onclick="toggleStep(' + i + ')" aria-expanded="false">' +
@@ -518,8 +578,7 @@
           '<div class="demo-slot"></div>' +
         '</div>' +
       '</section>';
-    });
-    document.getElementById('steps').innerHTML = html;
+      return html;
   }
 
   function renderProgress() {
@@ -555,6 +614,9 @@
     var wasOpen = document.getElementById('step-' + i).classList.contains('open');
     renderSteps(); renderProgress();
     if (wasOpen) document.getElementById('step-' + i).classList.add('open');
+    var Lx = PUZZLES[current].layers.filter(function (L) { return L.steps.indexOf(i) > -1; })[0];
+    var layerDone = Lx && Lx.steps.every(function (j) { return arr.indexOf(j) > -1; });
+    if (k === -1 && layerDone && arr.length < PUZZLES[current].steps.length) toast('🎉 Xong tầng ' + Lx.no + '! Lên tầng tiếp theo nhé!');
     if (arr.length === PUZZLES[current].steps.length && k === -1) {
       toast(current === '2x2' ? '🏆 Con giải xong 2x2! Thử 3x3 nhé!' : '🏆 Con là nhà vô địch Rubik!');
     }
@@ -656,7 +718,8 @@
   function sayStep(i) {
     if (!('speechSynthesis' in window)) { toast('Máy này chưa hỗ trợ đọc to'); return; }
     var st = PUZZLES[current].steps[i];
-    var parts = ['Bước ' + (i + 1) + '. ' + st.title + '.', 'Mục tiêu: ' + strip(st.goal)];
+    var Ly = PUZZLES[current].layers.filter(function (L) { return L.steps.indexOf(i) > -1; })[0];
+    var parts = [(Ly ? 'Tầng ' + Ly.no + ', ' : '') + 'bước ' + (i + 1) + '. ' + st.title + '.', 'Mục tiêu: ' + strip(st.goal)];
     st.tips.forEach(function (t, k) { parts.push((k + 1) + '. ' + strip(t)); });
     (st.spells || []).forEach(function (sp) {
       var S = SPELLS[sp.key];
