@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Rubik cho bé - Cổng Thông Tin KIENLT90</title>
+  <meta name="theme-color" content="#f97316">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fff7ed; --ink: #1f2937; --muted: #6b7280; --card: #ffffff; --line: #fed7aa;
+      --orange: #f97316; --orange-d: #c2410c; --blue: #2563eb; --green: #16a34a; --yellow: #facc15;
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; }
+    body {
+      font-family: 'Baloo 2', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg); color: var(--ink); font-size: 18px; line-height: 1.45;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    button { font-family: inherit; cursor: pointer; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 14px 40px; }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 20; background: rgba(255,247,237,.94);
+      backdrop-filter: blur(8px); border-bottom: 2px solid var(--line);
+    }
+    .bar { max-width: 760px; margin: 0 auto; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 22px; }
+    .brand .logo { width: 38px; height: 38px; }
+    .home { font-size: 15px; font-weight: 700; color: var(--orange-d); text-decoration: none; background: #ffedd5; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+
+    /* Tabs */
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 6px; }
+    .tab {
+      border: 3px solid var(--line); background: #fff; border-radius: var(--radius); padding: 10px 8px;
+      font-size: 20px; font-weight: 800; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .tab small { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .tab[aria-selected="true"] { border-color: var(--orange); background: var(--orange); color: #fff; box-shadow: 0 6px 0 var(--orange-d); }
+    .tab[aria-selected="true"] small { color: #ffedd5; }
+
+    /* Progress */
+    .progress { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 700; }
+    .track { flex: 1; height: 16px; background: #fde7cf; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; width: 0; background: linear-gradient(90deg, #facc15, #f97316); border-radius: 999px; transition: width .5s; }
+
+    /* Cards */
+    .card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 14px 0; }
+    .intro { display: flex; gap: 12px; align-items: flex-start; }
+    .intro .big { font-size: 40px; line-height: 1; }
+    .intro p { margin: 0; }
+    details.card > summary { list-style: none; font-weight: 800; font-size: 19px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    details.card > summary::-webkit-details-marker { display: none; }
+    details.card > summary::after { content: '▾'; margin-left: auto; color: var(--orange); transition: transform .2s; }
+    details.card[open] > summary::after { transform: rotate(180deg); }
+
+    .moves-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
+    .hint { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
+
+    /* Step */
+    .step { padding: 0; overflow: hidden; }
+    .step-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: none; border: 0; width: 100%; text-align: left; color: inherit; }
+    .num { flex: none; width: 46px; height: 46px; border-radius: 16px; background: #ffedd5; color: var(--orange-d); font-weight: 800; font-size: 24px; display: grid; place-items: center; }
+    .step.done .num { background: var(--green); color: #fff; }
+    .step-title { flex: 1; font-size: 20px; font-weight: 800; line-height: 1.2; }
+    .step-title small { display: block; font-size: 15px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+    .chev { color: var(--orange); font-size: 22px; transition: transform .2s; }
+    .step.open .chev { transform: rotate(180deg); }
+    .step-body { display: none; padding: 0 16px 16px; border-top: 2px dashed var(--line); }
+    .step.open .step-body { display: block; }
+
+    .goal { background: #fef9c3; border-radius: 16px; padding: 10px 12px; margin: 14px 0 6px; font-weight: 700; display: flex; gap: 8px; }
+    ol.tips { margin: 10px 0; padding-left: 0; list-style: none; counter-reset: t; }
+    ol.tips li { counter-increment: t; position: relative; padding: 6px 0 6px 40px; }
+    ol.tips li::before {
+      content: counter(t); position: absolute; left: 0; top: 6px; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--blue); color: #fff; font-weight: 800; font-size: 16px; display: grid; place-items: center;
+    }
+    ol.tips b { color: var(--orange-d); }
+    .pics { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+    .pic { background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 16px; padding: 8px; text-align: center; font-size: 15px; font-weight: 700; width: 112px; }
+    .pic svg { width: 84px; height: 84px; display: block; margin: 0 auto 4px; }
+
+    /* Spell (algorithm) */
+    .spell { border: 3px solid #bfdbfe; background: #eff6ff; border-radius: 20px; padding: 10px 12px; margin: 12px 0; }
+    .spell h4 { margin: 0 0 6px; font-size: 19px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .spell h4 .times { font-size: 14px; font-weight: 700; background: #dbeafe; color: #1d4ed8; padding: 1px 10px; border-radius: 999px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { position: relative; width: 88px; background: #fff; border: 2px solid #cbd5e1; border-radius: 16px; padding: 6px 4px 4px; text-align: center; }
+    .chip svg { width: 56px; height: 56px; display: block; margin: 0 auto; }
+    .chip .lb { font-size: 15px; font-weight: 800; line-height: 1.1; display: block; margin-top: 2px; }
+    .chip .code { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .chip .idx { position: absolute; top: -9px; left: -7px; background: var(--orange); color: #fff; width: 24px; height: 24px; border-radius: 50%; font-size: 14px; font-weight: 800; display: grid; place-items: center; }
+    .chip.join { width: auto; min-width: 88px; border-style: dashed; display: flex; align-items: center; justify-content: center; padding: 6px 10px; font-weight: 800; font-size: 15px; color: #1d4ed8; }
+
+    /* Buttons */
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn { border: 0; border-radius: 16px; padding: 10px 14px; font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-3d { background: var(--blue); color: #fff; box-shadow: 0 4px 0 #1e40af; }
+    .btn-say { background: #e0e7ff; color: #3730a3; }
+    .btn-star { background: var(--yellow); color: #713f12; box-shadow: 0 4px 0 #ca8a04; }
+    .step.done .btn-star { background: #dcfce7; color: #166534; box-shadow: 0 4px 0 #86efac; }
+    .btn:active { transform: translateY(2px); box-shadow: none; }
+
+    .demo { margin-top: 12px; border: 2px solid #e2e8f0; border-radius: 18px; background: #f8fafc; padding: 8px; }
+    .demo-label { font-weight: 700; font-size: 16px; margin: 2px 4px 6px; }
+    .demo-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .demo-tabs button { border: 2px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 15px; font-weight: 700; }
+    .demo-tabs button.on { border-color: var(--blue); background: #dbeafe; color: #1e3a8a; }
+    twisty-player { width: 100%; height: 300px; }
+    .demo-msg { font-size: 15px; color: var(--muted); padding: 14px; text-align: center; }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: #16a34a; color: #fff; font-weight: 800; font-size: 20px; padding: 12px 22px; border-radius: 999px; transition: transform .35s; z-index: 50; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .burst { position: fixed; pointer-events: none; font-size: 30px; z-index: 60; animation: fly 1.2s ease-out forwards; }
+    @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+
+    footer { text-align: center; color: var(--muted); font-size: 14px; margin-top: 26px; }
+    @media (max-width: 420px) {
+      body { font-size: 17px; }
+      .chip { width: 76px; } .chip svg { width: 48px; height: 48px; }
+      twisty-player { height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 60 60" aria-hidden="true">
+          <rect x="2" y="2" width="56" height="56" rx="12" fill="#1f2937"/>
+          <g>
+            <rect x="7" y="7" width="14" height="14" rx="3" fill="#ef4444"/><rect x="23" y="7" width="14" height="14" rx="3" fill="#facc15"/><rect x="39" y="7" width="14" height="14" rx="3" fill="#22c55e"/>
+            <rect x="7" y="23" width="14" height="14" rx="3" fill="#3b82f6"/><rect x="23" y="23" width="14" height="14" rx="3" fill="#ffffff"/><rect x="39" y="23" width="14" height="14" rx="3" fill="#f97316"/>
+            <rect x="7" y="39" width="14" height="14" rx="3" fill="#22c55e"/><rect x="23" y="39" width="14" height="14" rx="3" fill="#ef4444"/><rect x="39" y="39" width="14" height="14" rx="3" fill="#facc15"/>
+          </g>
+        </svg>
+        Rubik cho bé
+      </div>
+      <a class="home" href="../../main.html">← Trang chính</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-2x2" aria-selected="true" onclick="showPuzzle('2x2')">🧊 2x2<small>Học trước nhé</small></button>
+      <button class="tab" role="tab" id="tab-3x3" aria-selected="false" onclick="showPuzzle('3x3')">🧩 3x3<small>Khi đã giỏi 2x2</small></button>
+    </div>
+
+    <div class="progress"><span id="star-text">⭐ 0/3</span><div class="track"><div class="fill" id="star-fill"></div></div></div>
+
+    <div class="card intro" id="intro"></div>
+
+    <details class="card" id="moves-card">
+      <summary>🖐️ Các cách xoay (bấm để xem)</summary>
+      <p class="hint">Luôn nhìn vào <b>mặt trước</b> (mặt hướng về con). Phần tô cam là phần con xoay, mũi tên chỉ hướng xoay.</p>
+      <div class="moves-grid" id="moves-grid"></div>
+    </details>
+
+    <div id="steps"></div>
+
+    <footer>Mẹo: mỗi ngày tập 10 phút. Sai cũng không sao, cứ làm lại từ bước đang làm! 💪</footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  'use strict';
+
+  /* ---------------- Phép xoay ---------------- */
+  var MOVE_NAME = {
+    "R": "Phải ⬆", "R'": "Phải ⬇", "L": "Trái ⬇", "L'": "Trái ⬆",
+    "U": "Trên ⬅", "U'": "Trên ➡", "U2": "Trên ⬅⬅", "D": "Dưới ➡", "D'": "Dưới ⬅",
+    "F": "Trước ↻", "F'": "Trước ↺", "F2": "Trước ↻↻", "y": "Cả khối ⬅"
+  };
+  var MOVE_SAY = {
+    "R": "phải lên", "R'": "phải xuống", "L": "trái xuống", "L'": "trái lên",
+    "U": "trên sang trái", "U'": "trên sang phải", "U2": "trên sang trái hai lần", "D": "dưới sang phải", "D'": "dưới sang trái",
+    "F": "trước xuôi kim đồng hồ", "F'": "trước ngược kim đồng hồ", "F2": "trước hai lần", "y": "xoay cả khối sang trái"
+  };
+
+  function moveIcon(m, n) {
+    var base = m.charAt(0), prime = m.indexOf("'") > -1, dbl = m.indexOf('2') > -1;
+    var o = 6, S = 48, s = S / n, cells = '';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var on = base === 'F' || base === 'y' ||
+          (base === 'R' && c === n - 1) || (base === 'L' && c === 0) ||
+          (base === 'U' && r === 0) || (base === 'D' && r === n - 1);
+        cells += '<rect x="' + (o + c * s + 1.5) + '" y="' + (o + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + (on ? (base === 'y' ? '#93c5fd' : '#fb923c') : '#e5e7eb') + '"/>';
+      }
+    }
+    var a = '', col = '#1e3a8a', mid = o + S / 2, lo = o + 5, hi = o + S - 5;
+    var cx = function (i) { return o + i * s + s / 2; };
+    // đầu mũi tên tam giác tại (x,y), hướng (dx,dy)
+    function head(x, y, dx, dy) {
+      var px = -dy, py = dx, L = 9, W = 8;
+      var pts = [[x + dx * 3, y + dy * 3], [x - dx * L + px * W, y - dy * L + py * W], [x - dx * L - px * W, y - dy * L - py * W]];
+      var d = pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+      return '<polygon points="' + d + '" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>' +
+             '<polygon points="' + d + '" fill="' + col + '" stroke="' + col + '" stroke-width="1" stroke-linejoin="round"/>';
+    }
+    function line(x1, y1, x2, y2) {
+      var dx = Math.sign(x2 - x1), dy = Math.sign(y2 - y1), ex = x2 - dx * 6, ey = y2 - dy * 6;
+      var l = '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + ex + '" y2="' + ey + '" stroke-linecap="round" ';
+      return l + 'stroke="#fff" stroke-width="9"/>' + l + 'stroke="' + col + '" stroke-width="5"/>' + head(x2 - dx * 3, y2 - dy * 3, dx, dy);
+    }
+    if (base === 'R') a = prime ? line(cx(n - 1), lo, cx(n - 1), hi) : line(cx(n - 1), hi, cx(n - 1), lo);
+    if (base === 'L') a = prime ? line(cx(0), hi, cx(0), lo) : line(cx(0), lo, cx(0), hi);
+    if (base === 'U') a = prime ? line(lo, cx(0), hi, cx(0)) : line(hi, cx(0), lo, cx(0));
+    if (base === 'D') a = prime ? line(hi, cx(n - 1), lo, cx(n - 1)) : line(lo, cx(n - 1), hi, cx(n - 1));
+    if (base === 'y') a = line(hi, mid, lo, mid);
+    if (base === 'F') {
+      // cung 3/4 vòng: xuôi kim đồng hồ (↻) hoặc ngược (↺), kết thúc ở đáy vòng
+      var R = 14, d = prime
+        ? 'M ' + (mid + R) + ' ' + mid + ' A ' + R + ' ' + R + ' 0 1 0 ' + (mid + 4) + ' ' + (mid + R - 0.5)
+        : 'M ' + (mid - R) + ' ' + mid + ' A ' + R + ' ' + R + ' 0 1 1 ' + (mid - 4) + ' ' + (mid + R - 0.5);
+      a = '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>' +
+          '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="5" stroke-linecap="round"/>' +
+          (prime ? head(mid + 1, mid + R, 1, 0) : head(mid - 1, mid + R, -1, 0));
+    }
+    var badge = dbl ? '<circle cx="51" cy="11" r="9" fill="#dc2626"/><text x="51" y="15.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff" font-family="sans-serif">×2</text>' : '';
+    return '<svg viewBox="0 0 60 60" aria-hidden="true">' +
+      '<rect x="3" y="3" width="54" height="54" rx="9" fill="#1f2937"/>' + cells + a + badge + '</svg>';
+  }
+
+  /* Hình nhìn mặt trên (3x3): pattern 9 ô, phía trên hình = phía sau khối */
+  function topPic(pattern, n) {
+    n = n || 3;
+    var map = { Y: '#facc15', W: '#ffffff', G: '#d1d5db', O: '#fb923c' };
+    var s = 54 / n, out = '<svg viewBox="0 0 60 60"><rect x="1" y="1" width="58" height="58" rx="9" fill="#1f2937"/>';
+    for (var i = 0; i < n * n; i++) {
+      var r = Math.floor(i / n), c = i % n;
+      out += '<rect x="' + (3 + c * s + 1.5) + '" y="' + (3 + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + map[pattern.charAt(i)] + '"/>';
+    }
+    return out + '</svg>';
+  }
+
+  /* ---------------- Thần chú ---------------- */
+  var SPELLS = {
+    tc1:   { name: 'Thần chú 1 ✨', moves: "R U R' U'" },
+    tc2:   { name: 'Thần chú 2 🌙', moves: "R' D' R D" },
+    mr:    { name: 'Đưa sang phải ➡️', moves: "U R U' R' U' F' U F" },
+    ml:    { name: 'Đưa sang trái ⬅️', moves: "U' L' U L U F U' F'" },
+    cross: { name: 'Bánh mì kẹp 🥪', moves: "F R U R' U' F'", note: 'Trước ↻ + Thần chú 1 + Trước ↺' },
+    fish:  { name: 'Con cá 🐟', moves: "R U R' U R U2 R' U" },
+    swap:  { name: 'Đổi góc 🔄', moves: "U R U' L' U R' U' L" },
+    daisy: { name: 'Hạ cánh hoa 🌼', moves: "F2" }
+  };
+
+  function invertAlg(a) {
+    return a.trim().split(/\s+/).reverse().map(function (m) {
+      if (/2$/.test(m)) return m;
+      return /'$/.test(m) ? m.slice(0, -1) : m + "'";
+    }).join(' ');
+  }
+  function rep(a, k) { var x = []; for (var i = 0; i < k; i++) x.push(a); return x.join(' '); }
+
+  /* ---------------- Nội dung các bước ---------------- */
+  var TC2_DEMO = rep(SPELLS.tc2.moves, 2) + " U " + rep(SPELLS.tc2.moves, 4) + " U'";
+
+  var PUZZLES = {
+    '2x2': {
+      n: 2, puzzle: '2x2x2',
+      intro: '<div class="big">🧊</div><p><b>Rubik 2x2</b> chỉ có <b>3 bước</b> và <b>2 thần chú</b>. Học xong 2x2, con sẽ dùng lại 2 thần chú này cho Rubik 3x3 đó!<br>Luôn giữ <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
+      steps: [
+        {
+          emoji: '🤍', title: 'Làm mặt trắng', sub: 'Thần chú 1',
+          goal: 'Mặt dưới toàn màu trắng, hàng bên cạnh cùng màu với nhau.',
+          tips: [
+            'Tìm 1 góc có màu trắng. Đặt nó ở <b>dưới</b>, màu trắng nhìn xuống đất. Đó là góc đầu tiên.',
+            'Tìm góc trắng tiếp theo. Xoay <b>tầng trên</b> để nó nằm ngay phía trên chỗ trống của nó, ở góc <b>trên – trước – phải</b>.',
+            'Làm <b>Thần chú 1</b> nhiều lần (từ 1 đến 5 lần) đến khi góc đó vào đúng chỗ.',
+            'Góc đúng chỗ là khi màu bên hông của nó giống màu góc trắng bên cạnh.',
+            'Làm tiếp cho đủ <b>4 góc trắng</b>.'
+          ],
+          spells: [{ key: 'tc1', times: 'Lặp 1–5 lần' }],
+          demos: [{ label: 'Góc trắng ở trên → làm Thần chú 1 ba lần', alg: rep(SPELLS.tc1.moves, 3) }]
+        },
+        {
+          emoji: '🏠', title: 'Đưa góc vàng về đúng nhà', sub: 'Thần chú Đổi góc',
+          goal: 'Mỗi góc vàng nằm đúng nhà (chưa cần quay đúng chiều).',
+          tips: [
+            'Góc <b>đúng nhà</b> là góc có đủ 3 màu giống các màu xung quanh nó: màu vàng và 2 màu ở tầng trắng bên dưới.',
+            'Xoay <b>tầng trên</b> đến khi thấy <b>chỉ 1 góc</b> đúng nhà.',
+            'Cầm khối để góc đúng nhà ở <b>trên – trước – phải</b>. Làm <b>Đổi góc</b>.',
+            'Nhìn lại. Chưa xong thì làm <b>Đổi góc</b> thêm 1 lần nữa.',
+            'Xoay mãi không thấy góc nào đúng nhà? Làm <b>Đổi góc</b> 1 lần ở đâu cũng được, rồi tìm lại.'
+          ],
+          spells: [{ key: 'swap', times: '1–2 lần' }],
+          demos: [{ label: 'Góc trước-phải đúng nhà → làm Đổi góc', alg: SPELLS.swap.moves }]
+        },
+        {
+          emoji: '🌟', title: 'Xoay góc vàng lên trên', sub: 'Thần chú 2',
+          goal: 'Mặt trên toàn màu vàng. Xong khối Rubik! 🎉',
+          tips: [
+            'Màu vàng ở trên. Để 1 góc <b>chưa</b> có màu vàng ở trên vào chỗ <b>trên – trước – phải</b>.',
+            'Làm <b>Thần chú 2</b> hai lần. Nhìn góc đó: màu vàng đã lên trên chưa? Chưa thì làm thêm 2 lần.',
+            'Khối bị rối là <b>bình thường</b>! Đừng sợ, đừng xoay cả khối.',
+            'Chỉ xoay <b>tầng trên</b> để đưa góc chưa xong tiếp theo vào chỗ trên – trước – phải. Làm tiếp.',
+            'Khi 4 góc vàng xong, xoay tầng trên là khối về như cũ. 🎉'
+          ],
+          spells: [{ key: 'tc2', times: '2 hoặc 4 lần mỗi góc' }],
+          demos: [{ label: 'Sửa 2 góc vàng (xem khối rối rồi tự lành lại)', alg: TC2_DEMO }]
+        }
+      ]
+    },
+    '3x3': {
+      n: 3, puzzle: '3x3x3',
+      intro: '<div class="big">🧩</div><p><b>Rubik 3x3</b> có <b>8 bước</b>. Mỗi mặt có 1 ô <b>tâm</b> ở giữa, ô tâm không bao giờ đổi chỗ: tâm màu gì thì mặt đó là màu đó.<br>Từ bước 2 trở đi: <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
+      steps: [
+        {
+          emoji: '🌼', title: 'Bông hoa cúc', sub: 'Tự làm, không cần thần chú',
+          goal: 'Tâm vàng ở trên, 4 cạnh trắng nằm quanh nó như cánh hoa.',
+          pics: [{ p: 'GWGWYWGWG', t: 'Bông hoa cúc' }],
+          tips: [
+            'Cầm khối để <b>tâm vàng ở trên</b>.',
+            'Tìm 1 cạnh có màu trắng (cạnh là ô có 2 màu, nằm giữa 2 góc).',
+            'Xoay mặt bên chứa nó để đưa nó lên trên, màu trắng <b>nhìn lên trời</b>.',
+            'Nếu chỗ trên đã có cánh hoa, xoay <b>tầng trên</b> để chừa chỗ trống trước, để không đẩy cánh cũ xuống.',
+            'Đủ <b>4 cánh trắng</b> quanh tâm vàng là xong!'
+          ]
+        },
+        {
+          emoji: '➕', title: 'Dấu cộng trắng', sub: 'Hạ cánh hoa',
+          goal: 'Dấu cộng trắng ở mặt dưới, mỗi cạnh trùng màu tâm bên cạnh.',
+          tips: [
+            'Nhìn 1 cánh hoa: xem <b>màu bên hông</b> của nó (màu không phải trắng).',
+            'Xoay <b>tầng trên</b> đến khi màu bên hông đó trùng với <b>tâm bên dưới</b> nó.',
+            'Xoay mặt trước <b>2 lần</b> (Trước ↻↻). Cánh trắng chạy xuống đáy.',
+            'Xoay cả khối sang cánh tiếp theo và làm như vậy cho đủ 4 cánh.',
+            'Từ giờ: <b>màu trắng luôn ở dưới</b>.'
+          ],
+          spells: [{ key: 'daisy', times: 'Mỗi cánh 1 lần' }],
+          demos: [{ label: 'Hạ 4 cánh hoa xuống thành dấu cộng', alg: "F2 y F2 y F2 y F2 y" }]
+        },
+        {
+          emoji: '⬜', title: 'Góc trắng', sub: 'Thần chú 1',
+          goal: 'Mặt dưới toàn trắng, tầng dưới cùng màu với tâm.',
+          tips: [
+            'Tìm 1 góc có màu trắng ở <b>tầng trên</b>.',
+            'Xoay <b>tầng trên</b> để góc đó nằm ngay trên chỗ của nó (giữa 2 tâm cùng màu với nó), ở <b>trên – trước – phải</b>.',
+            'Làm <b>Thần chú 1</b> đến khi góc vào đúng chỗ (từ 1 đến 5 lần).',
+            'Góc trắng bị kẹt sai ở dưới? Để nó ở <b>dưới – trước – phải</b>, làm Thần chú 1 một lần để đưa nó lên, rồi làm lại.',
+            'Làm cho đủ <b>4 góc trắng</b>.'
+          ],
+          spells: [{ key: 'tc1', times: 'Lặp 1–5 lần' }],
+          demos: [{ label: 'Góc trắng ở trên → làm Thần chú 1 ba lần', alg: rep(SPELLS.tc1.moves, 3) }]
+        },
+        {
+          emoji: '🎯', title: 'Tầng giữa', sub: '2 thần chú: sang phải, sang trái',
+          goal: 'Tầng dưới và tầng giữa đều đúng màu.',
+          tips: [
+            'Tìm 1 cạnh ở tầng trên <b>không có màu vàng</b>.',
+            'Xoay <b>tầng trên</b> để màu trước của cạnh trùng với tâm mặt trước. Trông như chữ T ngược.',
+            'Nhìn màu <b>trên</b> của cạnh: giống tâm bên <b>phải</b> → làm <b>Đưa sang phải</b>. Giống tâm bên <b>trái</b> → làm <b>Đưa sang trái</b>.',
+            'Cạnh bị kẹt sai ở tầng giữa? Để nó ở bên phải, làm Đưa sang phải 1 lần để kéo nó lên, rồi làm lại.',
+            'Làm cho đủ 4 cạnh tầng giữa.'
+          ],
+          spells: [{ key: 'mr' }, { key: 'ml' }],
+          demos: [
+            { label: 'Cạnh đi sang phải', alg: SPELLS.mr.moves },
+            { label: 'Cạnh đi sang trái', alg: SPELLS.ml.moves }
+          ]
+        },
+        {
+          emoji: '💛', title: 'Dấu cộng vàng', sub: 'Bánh mì kẹp',
+          goal: 'Mặt trên có dấu cộng màu vàng (góc chưa cần vàng).',
+          pics: [
+            { p: 'GGGGYGGGG', t: 'Chấm' },
+            { p: 'GYGYYGGGG', t: 'Chữ L' },
+            { p: 'GGGYYYGGG', t: 'Đường ngang' },
+            { p: 'GYGYYYGYG', t: 'Dấu cộng 🎉' }
+          ],
+          tips: [
+            'Nhìn mặt trên, chỉ đếm các <b>cạnh</b> màu vàng (bỏ qua góc).',
+            '<b>Chỉ có chấm</b>: làm Bánh mì kẹp → ra chữ L.',
+            '<b>Chữ L</b>: xoay tầng trên để chữ L nằm ở <b>trái và sau</b> (như hình). Làm Bánh mì kẹp → ra đường ngang.',
+            '<b>Đường ngang</b>: để nằm ngang như hình. Làm Bánh mì kẹp → ra dấu cộng! 🎉'
+          ],
+          spells: [{ key: 'cross', times: '1–3 lần' }],
+          demos: [{ label: 'Đường ngang → dấu cộng', alg: SPELLS.cross.moves }]
+        },
+        {
+          emoji: '🎨', title: 'Cạnh vàng trùng màu', sub: 'Con cá',
+          goal: '4 cạnh vàng có màu bên hông trùng với tâm bên dưới.',
+          tips: [
+            'Xoay <b>tầng trên</b> đến khi có <b>2 cạnh</b> vàng trùng màu tâm bên dưới.',
+            'Cầm khối để 2 cạnh đúng đó ở <b>phía sau</b> và <b>bên phải</b>. Làm <b>Con cá</b>.',
+            '2 cạnh đúng nằm đối diện nhau (trước và sau)? Làm Con cá 1 lần, rồi tìm lại.',
+            '4 cạnh trùng màu là xong bước này.'
+          ],
+          spells: [{ key: 'fish', times: '1–2 lần' }],
+          demos: [{ label: 'Cạnh sau và phải đã đúng → làm Con cá', alg: SPELLS.fish.moves }]
+        },
+        {
+          emoji: '🏠', title: 'Góc vàng về đúng nhà', sub: 'Đổi góc (giống 2x2)',
+          goal: 'Mỗi góc vàng nằm đúng nhà (chưa cần quay đúng chiều).',
+          tips: [
+            'Góc <b>đúng nhà</b> là góc có đủ 3 màu giống 3 tâm xung quanh nó.',
+            'Bước này <b>không xoay tầng trên</b>. Con xoay <b>cả khối</b> để tìm.',
+            'Có 1 góc đúng nhà: cầm khối để nó ở <b>trên – trước – phải</b>, làm <b>Đổi góc</b> 1–2 lần.',
+            'Không có góc nào đúng nhà: làm Đổi góc 1 lần ở đâu cũng được, rồi tìm lại.'
+          ],
+          spells: [{ key: 'swap', times: '1–2 lần' }],
+          demos: [{ label: 'Góc trước-phải đúng nhà → làm Đổi góc', alg: SPELLS.swap.moves }]
+        },
+        {
+          emoji: '🌟', title: 'Xoay góc vàng lên trên', sub: 'Thần chú 2 (giống 2x2)',
+          goal: 'Cả khối Rubik đã xong! 🎉',
+          tips: [
+            'Màu vàng ở trên. Để 1 góc <b>chưa</b> có màu vàng ở trên vào chỗ <b>trên – trước – phải</b>.',
+            'Làm <b>Thần chú 2</b> hai lần. Màu vàng chưa lên trên thì làm thêm 2 lần.',
+            'Khối bị rối là <b>bình thường</b>! Đừng sợ, đừng xoay cả khối.',
+            'Chỉ xoay <b>tầng trên</b> để đưa góc chưa xong tiếp theo vào chỗ trên – trước – phải. Làm tiếp.',
+            'Khi 4 góc xong, xoay tầng trên cho khớp màu. Hoàn thành! 🏆'
+          ],
+          spells: [{ key: 'tc2', times: '2 hoặc 4 lần mỗi góc' }],
+          demos: [{ label: 'Sửa 2 góc vàng (xem khối rối rồi tự lành lại)', alg: TC2_DEMO }]
+        }
+      ]
+    }
+  };
+
+  /* ---------------- Lưu tiến độ (sao) ---------------- */
+  var KEY = 'kienlt_rubik_kid_v1';
+  var progress = { '2x2': [], '3x3': [] };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) progress = Object.assign(progress, saved); } catch (e) {}
+  function saveProgress() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) {} }
+
+  var current = '2x2';
+  try { current = localStorage.getItem(KEY + '_tab') || '2x2'; } catch (e) {}
+  if (!PUZZLES[current]) current = '2x2';
+
+  /* ---------------- Vẽ giao diện ---------------- */
+  function chipsHtml(moves, n) {
+    return moves.split(' ').map(function (m, i) {
+      return '<div class="chip"><span class="idx">' + (i + 1) + '</span>' + moveIcon(m, n) +
+        '<span class="lb">' + (MOVE_NAME[m] || m) + '</span><span class="code">' + m + '</span></div>';
+    }).join('');
+  }
+
+  function renderMoves(n) {
+    var list = ["R", "R'", "L", "L'", "U", "U'", "D", "D'", "F", "F'"];
+    if (n === 3) list = list.concat(["F2", "y"]);
+    document.getElementById('moves-grid').innerHTML = list.map(function (m) {
+      return '<div class="chip" style="width:auto">' + moveIcon(m, n) + '<span class="lb">' + MOVE_NAME[m] + '</span><span class="code">' + m + '</span></div>';
+    }).join('');
+  }
+
+  function renderSteps() {
+    var P = PUZZLES[current], html = '';
+    P.steps.forEach(function (st, i) {
+      var done = progress[current].indexOf(i) > -1;
+      html += '<section class="card step' + (done ? ' done' : '') + '" id="step-' + i + '">' +
+        '<button class="step-head" onclick="toggleStep(' + i + ')" aria-expanded="false">' +
+          '<span class="num">' + (done ? '✓' : (i + 1)) + '</span>' +
+          '<span class="step-title">' + st.emoji + ' ' + st.title + '<small>' + st.sub + '</small></span>' +
+          '<span class="chev">▾</span>' +
+        '</button>' +
+        '<div class="step-body">' +
+          '<div class="goal">🎯 <span>' + st.goal + '</span></div>' +
+          (st.pics ? '<div class="pics">' + st.pics.map(function (p) { return '<div class="pic">' + topPic(p.p) + p.t + '</div>'; }).join('') + '</div>' +
+            '<p class="hint">Hình nhìn từ trên xuống. Phía trên hình là phía sau khối.</p>' : '') +
+          '<ol class="tips">' + st.tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
+          (st.spells || []).map(function (sp) {
+            var S = SPELLS[sp.key];
+            return '<div class="spell"><h4>' + S.name + (sp.times ? ' <span class="times">' + sp.times + '</span>' : '') + '</h4>' +
+              (S.note ? '<p class="hint" style="margin:0 0 6px">' + S.note + '</p>' : '') +
+              '<div class="chips">' + chipsHtml(S.moves, P.n) + '</div></div>';
+          }).join('') +
+          '<div class="actions">' +
+            (st.demos ? '<button class="btn btn-3d" onclick="openDemo(' + i + ')">▶️ Xem 3D</button>' : '') +
+            '<button class="btn btn-say" onclick="sayStep(' + i + ')">🔊 Đọc cho con</button>' +
+            '<button class="btn btn-star" onclick="toggleDone(' + i + ')">' + (done ? '✅ Đã làm được' : '⭐ Con làm được rồi!') + '</button>' +
+          '</div>' +
+          '<div class="demo-slot"></div>' +
+        '</div>' +
+      '</section>';
+    });
+    document.getElementById('steps').innerHTML = html;
+  }
+
+  function renderProgress() {
+    var total = PUZZLES[current].steps.length, d = progress[current].length;
+    document.getElementById('star-text').textContent = '⭐ ' + d + '/' + total;
+    document.getElementById('star-fill').style.width = Math.round(d / total * 100) + '%';
+  }
+
+  function showPuzzle(k) {
+    current = k;
+    try { localStorage.setItem(KEY + '_tab', k); } catch (e) {}
+    ['2x2', '3x3'].forEach(function (x) { document.getElementById('tab-' + x).setAttribute('aria-selected', x === k ? 'true' : 'false'); });
+    document.getElementById('intro').innerHTML = PUZZLES[k].intro;
+    renderMoves(PUZZLES[k].n);
+    renderSteps();
+    renderProgress();
+    stopSpeak();
+  }
+
+  function toggleStep(i) {
+    var el = document.getElementById('step-' + i);
+    var open = !el.classList.contains('open');
+    document.querySelectorAll('.step.open').forEach(function (x) { if (x !== el) { x.classList.remove('open'); x.querySelector('.step-head').setAttribute('aria-expanded', 'false'); } });
+    el.classList.toggle('open', open);
+    el.querySelector('.step-head').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+
+  function toggleDone(i) {
+    var arr = progress[current], k = arr.indexOf(i);
+    if (k > -1) arr.splice(k, 1); else { arr.push(i); celebrate(); }
+    saveProgress();
+    var wasOpen = document.getElementById('step-' + i).classList.contains('open');
+    renderSteps(); renderProgress();
+    if (wasOpen) document.getElementById('step-' + i).classList.add('open');
+    if (arr.length === PUZZLES[current].steps.length && k === -1) {
+      toast(current === '2x2' ? '🏆 Con giải xong 2x2! Thử 3x3 nhé!' : '🏆 Con là nhà vô địch Rubik!');
+    }
+  }
+
+  /* ---------------- 3D (cubing.js) ---------------- */
+  var twistyPromise = null;
+  function loadTwisty() {
+    if (!twistyPromise) {
+      twistyPromise = import('https://cdn.cubing.net/v0/js/cubing/twisty').then(function () {
+        return customElements.whenDefined('twisty-player');
+      });
+    }
+    return twistyPromise;
+  }
+
+  function openDemo(i) {
+    var P = PUZZLES[current], st = P.steps[i];
+    var slot = document.querySelector('#step-' + i + ' .demo-slot');
+    if (slot.dataset.open === '1') { slot.innerHTML = ''; slot.dataset.open = ''; return; }
+    slot.dataset.open = '1';
+    slot.innerHTML = '<div class="demo">' +
+      (st.demos.length > 1 ? '<div class="demo-tabs">' + st.demos.map(function (d, j) { return '<button data-j="' + j + '"' + (j === 0 ? ' class="on"' : '') + '>' + d.label + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="demo-label"></div><div class="demo-host"><div class="demo-msg">⏳ Đang tải mô hình 3D...</div></div>' +
+      '<p class="hint" style="margin:6px 4px 2px">Bấm ▶ để xem. Có thể dùng ngón tay kéo để xoay nhìn khối.</p></div>';
+    var host = slot.querySelector('.demo-host'), label = slot.querySelector('.demo-label');
+
+    function mount(j) {
+      var d = st.demos[j];
+      label.textContent = '👀 ' + d.label;
+      var p = document.createElement('twisty-player');
+      p.puzzle = P.puzzle;
+      // z2: lật khối để màu trắng ở dưới, màu vàng ở trên (giống cách bé cầm)
+      p.experimentalSetupAlg = 'z2 ' + invertAlg(d.alg);
+      p.alg = d.alg;
+      p.background = 'none';
+      p.hintFacelets = 'none';
+      p.controlPanel = 'bottom-row';
+      p.tempoScale = 0.6;
+      host.innerHTML = '';
+      host.appendChild(p);
+    }
+    slot.querySelectorAll('.demo-tabs button').forEach(function (b) {
+      b.onclick = function () {
+        slot.querySelectorAll('.demo-tabs button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on'); mount(+b.dataset.j);
+      };
+    });
+
+    var timer = setTimeout(function () { host.innerHTML = '<div class="demo-msg">😕 Chưa tải được mô hình 3D. Kiểm tra mạng Internet rồi bấm lại nhé.</div>'; slot.dataset.open = ''; twistyPromise = null; }, 15000);
+    loadTwisty().then(function () { clearTimeout(timer); mount(0); })
+      .catch(function () { clearTimeout(timer); host.innerHTML = '<div class="demo-msg">😕 Chưa tải được mô hình 3D. Kiểm tra mạng Internet rồi bấm lại nhé.</div>'; slot.dataset.open = ''; twistyPromise = null; });
+  }
+
+  /* ---------------- Đọc to (tiếng Việt) ---------------- */
+  function strip(h) { var d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/[\u{1F300}-\u{1FAFF}☀-➿⬀-⯿]/gu, '').replace(/[↻↺]/g, ''); }
+  function stopSpeak() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+  function sayStep(i) {
+    if (!('speechSynthesis' in window)) { toast('Máy này chưa hỗ trợ đọc to'); return; }
+    var st = PUZZLES[current].steps[i];
+    var parts = ['Bước ' + (i + 1) + '. ' + st.title + '.', 'Mục tiêu: ' + strip(st.goal)];
+    st.tips.forEach(function (t, k) { parts.push((k + 1) + '. ' + strip(t)); });
+    (st.spells || []).forEach(function (sp) {
+      var S = SPELLS[sp.key];
+      parts.push(strip(S.name) + ': ' + S.moves.split(' ').map(function (m) { return MOVE_SAY[m] || m; }).join(', ') + '.');
+    });
+    stopSpeak();
+    var u = new SpeechSynthesisUtterance(parts.join(' '));
+    u.lang = 'vi-VN'; u.rate = 0.9;
+    try {
+      var v = speechSynthesis.getVoices().filter(function (x) { return /^vi/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+    } catch (e) {}
+    speechSynthesis.speak(u);
+  }
+
+  /* ---------------- Hiệu ứng ---------------- */
+  function toast(msg) {
+    var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function celebrate() {
+    var em = ['⭐', '🎉', '✨', '🌟', '💛'];
+    for (var k = 0; k < 14; k++) {
+      var s = document.createElement('div'); s.className = 'burst'; s.textContent = em[k % em.length];
+      s.style.left = (window.innerWidth / 2) + 'px'; s.style.top = (window.innerHeight * 0.6) + 'px';
+      s.style.setProperty('--dx', (Math.random() * 320 - 160) + 'px');
+      s.style.setProperty('--dy', (-Math.random() * 340 - 60) + 'px');
+      s.style.setProperty('--r', (Math.random() * 360) + 'deg');
+      document.body.appendChild(s); setTimeout(function (x) { x.remove(); }.bind(null, s), 1300);
+    }
+    toast('Giỏi quá! ⭐');
+  }
+
+  showPuzzle(current);
+  </script>
+</body>
+</html>

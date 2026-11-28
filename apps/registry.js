@@ -14,7 +14,8 @@
  *   icon   : tên icon Lucide (https://lucide.dev/icons)
  *   color  : sky | emerald | indigo | amber | rose | teal | violet | orange
  *   badge  : nhãn nhỏ góc phải (tuỳ chọn)
- *   cat    : "health" (Công cụ Y tế số) | "kid" (Góc học tập cho bé)
+ *   emoji  : dùng emoji thay icon Lucide (tuỳ chọn, hợp thẻ của bé)
+ *   cat    : "health" (Công cụ Y tế số) | "kid" (Góc học tập cho bé — thẻ nền vàng)
  *   keywords: từ khoá tìm kiếm không dấu/có dấu (tuỳ chọn)
  *   hidden : true để tạm ẩn khỏi trang chính
  */
@@ -22,6 +23,15 @@
   'use strict';
 
   var APPS = [
+    {
+      id: 'rubik',
+      title: 'Rubik cho bé 2x2 & 3x3',
+      desc: 'Hướng dẫn giải Rubik từng bước bằng hình, có mô hình 3D và đọc to tiếng Việt.',
+      emoji: '🧩',
+      badge: '2x2 · 3x3',
+      cat: 'kid',
+      keywords: 'rubik rubic cube khối lập phương 2x2 3x3 giải học cho bé'
+    },
     {
       id: '_template',
       title: 'App mẫu (khung phát triển)',
@@ -54,6 +64,7 @@
   }
 
   function cardHtml(app) {
+    if (app.cat === 'kid') return kidCardHtml(app);
     var c = COLORS[app.color] || COLORS.sky;
     var href = 'apps/' + encodeURIComponent(app.id) + '/';
     var dataTitle = [app.title, app.desc, app.keywords].join(' ').toLowerCase();
@@ -69,6 +80,25 @@
         '<div class="mt-3">' +
           '<h4 class="text-xs sm:text-sm font-extrabold text-slate-900 transition ' + c[3] + '">' + esc(app.title) + '</h4>' +
           '<p class="text-[11px] text-slate-500 mt-1 line-clamp-2">' + esc(app.desc) + '</p>' +
+        '</div>' +
+      '</a>';
+  }
+
+  // Kiểu thẻ giống các thẻ "Góc học tập cho bé" sẵn có trên main.html
+  function kidCardHtml(app) {
+    var href = 'apps/' + encodeURIComponent(app.id) + '/';
+    var dataTitle = [app.title, app.desc, app.keywords].join(' ').toLowerCase();
+    var icon = app.emoji ? esc(app.emoji) : '<i data-lucide="' + esc(app.icon || 'smile') + '" class="w-5 h-5"></i>';
+    return '' +
+      '<a href="' + href + '" target="_blank" data-cat="kid" data-title="' + esc(dataTitle) + '" data-app-id="' + esc(app.id) + '"' +
+      ' class="module-card group block bg-amber-50/70 p-4 rounded-2xl border border-amber-300/80 shadow-2xs hover:border-amber-400 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-amber-500">' +
+        '<div class="flex items-start justify-between">' +
+          '<div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 text-xl group-hover:scale-105 transition">' + icon + '</div>' +
+          (app.badge ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-900 border border-amber-300">' + esc(app.badge) + '</span>' : '') +
+        '</div>' +
+        '<div class="mt-3">' +
+          '<h4 class="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-amber-800 transition">' + esc(app.title) + '</h4>' +
+          '<p class="text-[11px] text-slate-600 mt-1 line-clamp-2">' + esc(app.desc) + '</p>' +
         '</div>' +
       '</a>';
   }
