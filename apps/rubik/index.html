@@ -62,6 +62,16 @@
     .moves-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
     .hint { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
 
+    /* Lối tắt: đã xong mặt trắng */
+    .shortcut { display: flex; gap: 12px; align-items: center; background: #ecfeff; border-color: #a5f3fc; }
+    .sc-pic svg { width: 78px; height: 78px; display: block; }
+    .sc-txt { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+    .sc-txt b { font-size: 19px; }
+    .sc-txt span { font-size: 15px; color: #374151; }
+    .sc-txt .btn { margin-top: 4px; }
+    #step-flip { border-color: #67e8f9; background: #f0fdff; }
+    #step-flip .num { background: #cffafe; font-size: 22px; }
+
     /* Layer (tầng) */
     .layer { margin: 22px 0 8px; padding-left: 12px; border-left: 5px solid #fdba74; }
     .layer.layer-done { border-left-color: #22c55e; }
@@ -184,6 +194,15 @@
 
     <div class="card intro" id="intro"></div>
 
+    <div class="card shortcut" id="shortcut">
+      <div class="sc-pic" id="sc-pic"></div>
+      <div class="sc-txt">
+        <b>Con đã làm xong mặt trắng rồi?</b>
+        <span>Mặt trắng ở trên, hàng trên cùng của các mặt bên đúng màu (như hình).</span>
+        <button class="btn btn-3d" onclick="startLayer2()">🚀 Bắt đầu từ Tầng 2</button>
+      </div>
+    </div>
+
     <details class="card" id="moves-card">
       <summary>🖐️ Các cách xoay (bấm để xem)</summary>
       <p class="hint">Luôn nhìn vào <b>mặt trước</b> (mặt hướng về con). Phần tô cam là phần con xoay, mũi tên chỉ hướng xoay.</p>
@@ -204,12 +223,12 @@
   var MOVE_NAME = {
     "R": "Phải ⬆", "R'": "Phải ⬇", "L": "Trái ⬇", "L'": "Trái ⬆",
     "U": "Trên ⬅", "U'": "Trên ➡", "U2": "Trên ⬅⬅", "D": "Dưới ➡", "D'": "Dưới ⬅",
-    "F": "Trước ↻", "F'": "Trước ↺", "F2": "Trước ↻↻", "y": "Cả khối ⬅"
+    "F": "Trước ↻", "F'": "Trước ↺", "F2": "Trước ↻↻", "y": "Cả khối ⬅", "x2": "Lật ngược 🔃"
   };
   var MOVE_SAY = {
     "R": "phải lên", "R'": "phải xuống", "L": "trái xuống", "L'": "trái lên",
     "U": "trên sang trái", "U'": "trên sang phải", "U2": "trên sang trái hai lần", "D": "dưới sang phải", "D'": "dưới sang trái",
-    "F": "trước xuôi kim đồng hồ", "F'": "trước ngược kim đồng hồ", "F2": "trước hai lần", "y": "xoay cả khối sang trái"
+    "F": "trước xuôi kim đồng hồ", "F'": "trước ngược kim đồng hồ", "F2": "trước hai lần", "y": "xoay cả khối sang trái", "x2": "lật ngược cả khối"
   };
 
   function moveIcon(m, n) {
@@ -217,10 +236,10 @@
     var o = 6, S = 48, s = S / n, cells = '';
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
-        var on = base === 'F' || base === 'y' ||
+        var on = base === 'F' || base === 'y' || base === 'x' ||
           (base === 'R' && c === n - 1) || (base === 'L' && c === 0) ||
           (base === 'U' && r === 0) || (base === 'D' && r === n - 1);
-        cells += '<rect x="' + (o + c * s + 1.5) + '" y="' + (o + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + (on ? (base === 'y' ? '#93c5fd' : '#fb923c') : '#e5e7eb') + '"/>';
+        cells += '<rect x="' + (o + c * s + 1.5) + '" y="' + (o + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + (on ? (base === 'y' || base === 'x' ? '#93c5fd' : '#fb923c') : '#e5e7eb') + '"/>';
       }
     }
     var a = '', col = '#1e3a8a', mid = o + S / 2, lo = o + 5, hi = o + S - 5;
@@ -243,6 +262,7 @@
     if (base === 'U') a = prime ? line(lo, cx(0), hi, cx(0)) : line(hi, cx(0), lo, cx(0));
     if (base === 'D') a = prime ? line(hi, cx(n - 1), lo, cx(n - 1)) : line(lo, cx(n - 1), hi, cx(n - 1));
     if (base === 'y') a = line(hi, mid, lo, mid);
+    if (base === 'x') a = line(mid, hi, mid, lo);
     if (base === 'F') {
       // cung 3/4 vòng: xuôi kim đồng hồ (↻) hoặc ngược (↺), kết thúc ở đáy vòng
       var R = 14, d = prime
@@ -278,7 +298,8 @@
     cross: { name: 'Bánh mì kẹp 🥪', moves: "F R U R' U' F'", note: 'Trước ↻ + Thần chú 1 + Trước ↺' },
     fish:  { name: 'Con cá 🐟', moves: "R U R' U R U2 R' U" },
     swap:  { name: 'Đổi góc 🔄', moves: "U R U' L' U R' U' L" },
-    daisy: { name: 'Hạ cánh hoa 🌼', moves: "F2" }
+    daisy: { name: 'Hạ cánh hoa 🌼', moves: "F2" },
+    flip:  { name: 'Lật khối 🔃', moves: "x2" }
   };
 
   function invertAlg(a) {
@@ -315,15 +336,43 @@
       ['Cánh 4: khớp màu', 'U'], ['Cánh 4: hạ xuống → xong ✅', 'F2']
     ]) };
 
+  /* Thẻ "Lật ngược khối": cho bé đã làm mặt trắng ở trên, tiếp tục từ Tầng 2.
+     pre: các tầng trên lộn xộn nhưng tầng trắng giữ nguyên (kiểm chứng bằng mô phỏng). */
+  var FLIP_PRE = {
+    3: "U R U' R' U' F' U F R U R' U R U2 R' F R U R' U' F' U2 U' L' U L U F U' F' U R U' L' U R' U' L y U R U' R' U' F' U F y'",
+    2: "R U R' U R U2 R' U R U' L' U R' U' L U2 R U R' U R U2 R'"
+  };
+  function flipStep(n) {
+    var match = n === 3 ? 'trùng màu với ô tâm' : 'cùng màu với nhau';
+    return {
+      emoji: '🔄', title: 'Lật ngược khối', sub: 'Đã xong mặt trắng ở trên? Làm 1 lần trước Tầng 2',
+      goal: 'Mặt trắng xuống dưới, màu vàng lên trên. Sẵn sàng làm Tầng 2!',
+      picsHtml: function (k) {
+        return '<div class="pic">' + flipPic(k, true) + 'Trước: trắng ở trên</div>' +
+               '<div class="pic">' + flipPic(k, false) + 'Sau: trắng ở dưới</div>';
+      },
+      tips: [
+        'Nhìn khối: mặt trắng ở trên, hàng <b>trên cùng</b> của 4 mặt bên ' + match + '. Vậy là con đã xong <b>Tầng 1</b>! 🎉',
+        'Cầm khối và <b>lật ngược</b> lại: mặt trắng úp xuống dưới đất, màu vàng lên trên.',
+        'Kiểm tra: bây giờ hàng <b>dưới cùng</b> của 4 mặt bên ' + match + '.',
+        'Các tầng còn lại đang lộn xộn là đúng rồi! Từ giờ luôn giữ <b>màu trắng ở dưới</b> khi làm tiếp.',
+        'Khối màu nhạt (pastel)? Nhìn kỹ để không nhầm <b>hồng</b> với <b>cam nhạt</b>, <b>vàng nhạt</b> với <b>trắng</b>.'
+      ],
+      spells: [{ key: 'flip', times: '1 lần' }],
+      demos: [{ label: 'Mặt trắng đang ở trên (đã xong Tầng 1) → lật ngược khối', pre: FLIP_PRE[n],
+        segs: segs([['Lật ngược cả khối: trắng xuống dưới, vàng lên trên ✅', 'x2']]) }]
+    };
+  }
+
   var PUZZLES = {
     '2x2': {
-      n: 2, puzzle: '2x2x2',
+      n: 2, puzzle: '2x2x2', flip: flipStep(2),
       intro: '<div class="big">🧊</div><p>Rubik 2x2 có <b>2 tầng</b>. Con giải <b>từng tầng</b>, từ dưới lên trên: xong <b>Tầng 1</b> (tầng trắng ở dưới) rồi mới làm <b>Tầng 2</b> (tầng vàng ở trên).<br>Luôn giữ <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>. Học xong 2x2, con dùng lại y hệt các thần chú này cho Rubik 3x3!</p>',
       layers: [
         { no: 1, name: 'Tầng dưới (màu trắng)', emoji: '🤍', steps: [0],
           goal: 'Mặt đáy toàn màu trắng, hàng dưới cùng của các mặt bên cùng màu với nhau.' },
         { no: 2, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [1, 2],
-          goal: 'Làm 2 bước: đưa góc vàng về đúng nhà, rồi xoay cho màu vàng lên trên. Xong là giải xong khối!' }
+          goal: 'Con làm mặt trắng ở trên? Làm thẻ 🔄 Lật khối trước. Rồi làm 2 bước: đưa góc vàng về đúng nhà, xoay cho màu vàng lên trên.' }
       ],
       steps: [
         {
@@ -368,13 +417,13 @@
       ]
     },
     '3x3': {
-      n: 3, puzzle: '3x3x3',
+      n: 3, puzzle: '3x3x3', flip: flipStep(3),
       intro: '<div class="big">🧩</div><p>Rubik 3x3 có <b>3 tầng</b>. Con giải <b>từng tầng</b>, từ dưới lên trên: <b>Tầng 1</b> (dưới, trắng) → <b>Tầng 2</b> (giữa) → <b>Tầng 3</b> (trên, vàng). Xong tầng nào thì không phá tầng đó nữa.<br>Mỗi mặt có 1 ô <b>tâm</b> ở giữa, ô tâm không bao giờ đổi chỗ: tâm màu gì thì mặt đó là màu đó. Từ bước 2 trở đi: <b>màu trắng ở dưới</b>, <b>màu vàng ở trên</b>.</p>',
       layers: [
         { no: 1, name: 'Tầng dưới (màu trắng)', emoji: '🤍', steps: [0, 1, 2],
           goal: 'Mặt đáy toàn màu trắng, hàng dưới cùng của 4 mặt bên trùng màu tâm. Làm 3 bước: cạnh trắng trước, góc trắng sau.' },
         { no: 2, name: 'Tầng giữa', emoji: '🎯', steps: [3],
-          goal: 'Hàng giữa của 4 mặt bên trùng màu tâm. Chỉ 1 bước: đưa 4 cạnh vào tầng giữa.' },
+          goal: 'Hàng giữa của 4 mặt bên trùng màu tâm. Con làm mặt trắng ở trên? Làm thẻ 🔄 Lật khối trước, rồi đưa 4 cạnh vào tầng giữa.' },
         { no: 3, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [4, 5, 6, 7],
           goal: 'Mặt trên toàn màu vàng, hàng trên cùng trùng màu. Làm 4 bước: cạnh vàng trước (bước 5, 6), góc vàng sau (bước 7, 8). 2 bước cuối giống hệt 2x2!' }
       ],
@@ -518,6 +567,22 @@
     }).join('');
   }
 
+  /* Hình khối nhìn ngang: whiteTop=true → trắng ở trên, hàng trên cùng đúng màu; false → đã lật */
+  function flipPic(n, whiteTop) {
+    var s = 40 / n, out = '<svg viewBox="0 0 60 60" aria-hidden="true">';
+    var faceY = whiteTop ? 16 : 6, stripY = whiteTop ? 4 : 48;
+    out += '<rect x="8" y="' + stripY + '" width="44" height="9" rx="3" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>';
+    out += '<rect x="8" y="' + faceY + '" width="44" height="42" rx="6" fill="#1f2937"/>';
+    for (var r = 0; r < n; r++) {
+      var good = whiteTop ? r === 0 : r === n - 1;
+      for (var c = 0; c < n; c++) {
+        out += '<rect x="' + (10 + c * s + 1) + '" y="' + (faceY + 2 + r * s + 1) + '" width="' + (s - 2) + '" height="' + (s - 2) + '" rx="2.5" fill="' +
+          (good ? '#5eead4' : ['#fde68a', '#f9a8d4', '#93c5fd', '#fdba74'][(r * 3 + c * 2) % 4]) + '"/>';
+      }
+    }
+    return out + '</svg>';
+  }
+
   /* Hình mặt trước: tầng đã xong tô màu, tầng đang làm tô cam nhấp nháy, tầng chưa làm màu xám */
   function layerPic(n, layerNo) {
     var s = 48 / n, out = '<svg viewBox="0 0 60 60" aria-hidden="true"><rect x="3" y="3" width="54" height="54" rx="9" fill="#1f2937"/>';
@@ -544,23 +609,27 @@
           '<div class="layer-goal">' + L.goal + '</div>' +
           '<div class="layer-star">' + (all ? '✅ Con đã xong tầng ' + L.no + '!' : '⭐ ' + nDone + '/' + L.steps.length + ' bước') + '</div></div>' +
         '</div>';
+      if (L.no === 2 && P.flip) html += stepHtml(P, 'flip');
       L.steps.forEach(function (i) { html += stepHtml(P, i); });
       html += '</div>';
     });
     document.getElementById('steps').innerHTML = html;
   }
 
+  function getStep(P, i) { return i === 'flip' ? P.flip : P.steps[i]; }
+
   function stepHtml(P, i) {
-      var st = P.steps[i], html = '';
-      var done = progress[current].indexOf(i) > -1;
+      var st = getStep(P, i), html = '', isFlip = i === 'flip', q = isFlip ? "'flip'" : i;
+      var done = !isFlip && progress[current].indexOf(i) > -1;
       html += '<section class="card step' + (done ? ' done' : '') + '" id="step-' + i + '">' +
-        '<button class="step-head" onclick="toggleStep(' + i + ')" aria-expanded="false">' +
-          '<span class="num">' + (done ? '✓' : (i + 1)) + '</span>' +
+        '<button class="step-head" onclick="toggleStep(' + q + ')" aria-expanded="false">' +
+          '<span class="num">' + (isFlip ? '🔄' : done ? '✓' : (i + 1)) + '</span>' +
           '<span class="step-title">' + st.emoji + ' ' + st.title + '<small>' + st.sub + '</small></span>' +
           '<span class="chev">▾</span>' +
         '</button>' +
         '<div class="step-body">' +
           '<div class="goal">🎯 <span>' + st.goal + '</span></div>' +
+          (st.picsHtml ? '<div class="pics">' + st.picsHtml(P.n) + '</div>' : '') +
           (st.pics ? '<div class="pics">' + st.pics.map(function (p) { return '<div class="pic">' + topPic(p.p) + p.t + '</div>'; }).join('') + '</div>' +
             '<p class="hint">Hình nhìn từ trên xuống. Phía trên hình là phía sau khối.</p>' : '') +
           '<ol class="tips">' + st.tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
@@ -571,9 +640,11 @@
               '<div class="chips">' + chipsHtml(S.moves, P.n) + '</div></div>';
           }).join('') +
           '<div class="actions">' +
-            (st.demos ? '<button class="btn btn-3d" onclick="openDemo(' + i + ')">▶️ Xem 3D</button>' : '') +
-            '<button class="btn btn-say" onclick="sayStep(' + i + ')">🔊 Đọc cho con</button>' +
-            '<button class="btn btn-star" onclick="toggleDone(' + i + ')">' + (done ? '✅ Đã làm được' : '⭐ Con làm được rồi!') + '</button>' +
+            (st.demos ? '<button class="btn btn-3d" onclick="openDemo(' + q + ')">▶️ Xem 3D</button>' : '') +
+            '<button class="btn btn-say" onclick="sayStep(' + q + ')">🔊 Đọc cho con</button>' +
+            (isFlip
+              ? '<button class="btn btn-star" onclick="flipDone()">👍 Lật xong → làm Tầng 2</button>'
+              : '<button class="btn btn-star" onclick="toggleDone(' + i + ')">' + (done ? '✅ Đã làm được' : '⭐ Con làm được rồi!') + '</button>') +
           '</div>' +
           '<div class="demo-slot"></div>' +
         '</div>' +
@@ -592,6 +663,7 @@
     try { localStorage.setItem(KEY + '_tab', k); } catch (e) {}
     ['2x2', '3x3'].forEach(function (x) { document.getElementById('tab-' + x).setAttribute('aria-selected', x === k ? 'true' : 'false'); });
     document.getElementById('intro').innerHTML = PUZZLES[k].intro;
+    document.getElementById('sc-pic').innerHTML = flipPic(PUZZLES[k].n, true);
     renderMoves(PUZZLES[k].n);
     renderSteps();
     renderProgress();
@@ -605,6 +677,21 @@
     el.classList.toggle('open', open);
     el.querySelector('.step-head').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+
+  function firstStepOfLayer(no) { return PUZZLES[current].layers.filter(function (L) { return L.no === no; })[0].steps[0]; }
+  function openOnly(id) {
+    var el = document.getElementById('step-' + id);
+    if (el && !el.classList.contains('open')) toggleStep(id);
+    else if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function flipDone() { toast('Giỏi lắm! Giờ làm Tầng 2 nhé 💪'); openOnly(firstStepOfLayer(2)); }
+  // Bé đã tự làm xong mặt trắng: đánh dấu Tầng 1, mở thẻ Lật khối
+  function startLayer2() {
+    var L1 = PUZZLES[current].layers[0].steps;
+    L1.forEach(function (j) { if (progress[current].indexOf(j) < 0) progress[current].push(j); });
+    saveProgress(); renderSteps(); renderProgress();
+    openOnly('flip');
   }
 
   function toggleDone(i) {
@@ -636,7 +723,7 @@
   function demoAlg(d) { return d.segs.map(function (g) { return g.a; }).join(' '); }
 
   function openDemo(i) {
-    var P = PUZZLES[current], st = P.steps[i];
+    var P = PUZZLES[current], st = getStep(P, i);
     var slot = document.querySelector('#step-' + i + ' .demo-slot');
     if (slot.dataset.open === '1') { slot.innerHTML = ''; slot.dataset.open = ''; return; }
     slot.dataset.open = '1';
@@ -654,7 +741,7 @@
       // dải thẻ của clip: chia theo từng đoạn, đánh số liên tục
       var k = 0;
       strip.innerHTML = d.segs.map(function (g) {
-        return '<div class="seg' + (g.a.split(' ').length === 1 ? ' one' : '') + '"><div class="seg-t">' + g.t + '</div><div class="chips">' +
+        return '<div class="seg' + (d.segs.length > 1 && g.a.split(' ').length === 1 ? ' one' : '') + '"><div class="seg-t">' + g.t + '</div><div class="chips">' +
           g.a.split(' ').map(function (m) {
             k++;
             return '<div class="chip mini" data-k="' + (k - 1) + '"><span class="idx">' + k + '</span>' + moveIcon(m, P.n) +
@@ -717,9 +804,9 @@
   function stopSpeak() { try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
   function sayStep(i) {
     if (!('speechSynthesis' in window)) { toast('Máy này chưa hỗ trợ đọc to'); return; }
-    var st = PUZZLES[current].steps[i];
+    var st = getStep(PUZZLES[current], i);
     var Ly = PUZZLES[current].layers.filter(function (L) { return L.steps.indexOf(i) > -1; })[0];
-    var parts = [(Ly ? 'Tầng ' + Ly.no + ', ' : '') + 'bước ' + (i + 1) + '. ' + st.title + '.', 'Mục tiêu: ' + strip(st.goal)];
+    var parts = [i === 'flip' ? st.title + '.' : (Ly ? 'Tầng ' + Ly.no + ', ' : '') + 'bước ' + (i + 1) + '. ' + st.title + '.', 'Mục tiêu: ' + strip(st.goal)];
     st.tips.forEach(function (t, k) { parts.push((k + 1) + '. ' + strip(t)); });
     (st.spells || []).forEach(function (sp) {
       var S = SPELLS[sp.key];
