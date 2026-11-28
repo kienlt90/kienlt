@@ -223,12 +223,12 @@
   var MOVE_NAME = {
     "R": "Phải ⬆", "R'": "Phải ⬇", "L": "Trái ⬇", "L'": "Trái ⬆",
     "U": "Trên ⬅", "U'": "Trên ➡", "U2": "Trên ⬅⬅", "D": "Dưới ➡", "D'": "Dưới ⬅",
-    "F": "Trước ↻", "F'": "Trước ↺", "F2": "Trước ↻↻", "y": "Cả khối ⬅", "x2": "Lật ngược 🔃"
+    "F": "Trước ↻", "F'": "Trước ↺", "F2": "Trước ↻↻", "y": "Cả khối ⬅", "x2": "Lật ngược 🔃", "B2": "Sau ↻↻", "R2": "Phải ⬆⬆"
   };
   var MOVE_SAY = {
     "R": "phải lên", "R'": "phải xuống", "L": "trái xuống", "L'": "trái lên",
     "U": "trên sang trái", "U'": "trên sang phải", "U2": "trên sang trái hai lần", "D": "dưới sang phải", "D'": "dưới sang trái",
-    "F": "trước xuôi kim đồng hồ", "F'": "trước ngược kim đồng hồ", "F2": "trước hai lần", "y": "xoay cả khối sang trái", "x2": "lật ngược cả khối"
+    "F": "trước xuôi kim đồng hồ", "F'": "trước ngược kim đồng hồ", "F2": "trước hai lần", "y": "xoay cả khối sang trái", "x2": "lật ngược cả khối", "B2": "mặt sau hai lần", "R2": "phải hai lần"
   };
 
   function moveIcon(m, n) {
@@ -236,10 +236,10 @@
     var o = 6, S = 48, s = S / n, cells = '';
     for (var r = 0; r < n; r++) {
       for (var c = 0; c < n; c++) {
-        var on = base === 'F' || base === 'y' || base === 'x' ||
+        var on = base === 'F' || base === 'B' || base === 'y' || base === 'x' ||
           (base === 'R' && c === n - 1) || (base === 'L' && c === 0) ||
           (base === 'U' && r === 0) || (base === 'D' && r === n - 1);
-        cells += '<rect x="' + (o + c * s + 1.5) + '" y="' + (o + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + (on ? (base === 'y' || base === 'x' ? '#93c5fd' : '#fb923c') : '#e5e7eb') + '"/>';
+        cells += '<rect x="' + (o + c * s + 1.5) + '" y="' + (o + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + (on ? (base === 'y' || base === 'x' ? '#93c5fd' : base === 'B' ? '#c4b5fd' : '#fb923c') : '#e5e7eb') + '"/>';
       }
     }
     var a = '', col = '#1e3a8a', mid = o + S / 2, lo = o + 5, hi = o + S - 5;
@@ -263,7 +263,7 @@
     if (base === 'D') a = prime ? line(hi, cx(n - 1), lo, cx(n - 1)) : line(lo, cx(n - 1), hi, cx(n - 1));
     if (base === 'y') a = line(hi, mid, lo, mid);
     if (base === 'x') a = line(mid, hi, mid, lo);
-    if (base === 'F') {
+    if (base === 'F' || base === 'B') {
       // cung 3/4 vòng: xuôi kim đồng hồ (↻) hoặc ngược (↺), kết thúc ở đáy vòng
       var R = 14, d = prime
         ? 'M ' + (mid + R) + ' ' + mid + ' A ' + R + ' ' + R + ' 0 1 0 ' + (mid + 4) + ' ' + (mid + R - 0.5)
@@ -296,7 +296,9 @@
     mr:    { name: 'Đưa sang phải ➡️', moves: "U R U' R' U' F' U F" },
     ml:    { name: 'Đưa sang trái ⬅️', moves: "U' L' U L U F U' F'" },
     cross: { name: 'Bánh mì kẹp 🥪', moves: "F R U R' U' F'", note: 'Trước ↻ + Thần chú 1 + Trước ↺' },
-    fish:  { name: 'Con cá 🐟', moves: "R U R' U R U2 R' U" },
+    fish:  { name: 'Con cá 🐟', moves: "R U R' U R U2 R'" },
+    headl: { name: 'Đèn pha 🚗', moves: "R' F R' B2 R F' R' B2 R2", note: 'Sau ↻↻ = xoay mặt phía sau (mặt xa con nhất) 2 lần.' },
+    edges: { name: 'Đổi cạnh 🔁', moves: "R U' R U R U R U' R' U' R2" },
     swap:  { name: 'Đổi góc 🔄', moves: "U R U' L' U R' U' L" },
     daisy: { name: 'Hạ cánh hoa 🌼', moves: "F2" },
     flip:  { name: 'Lật khối 🔃', moves: "x2" }
@@ -316,16 +318,60 @@
   var TC1 = SPELLS.tc1.moves, TC2 = SPELLS.tc2.moves;
   var DEMO_CORNER = { label: 'Góc trắng ở trên – trước – phải (màu trắng nhìn lên) → làm Thần chú 1 ba lần',
     segs: segs([['Thần chú 1 – lần 1', TC1], ['Thần chú 1 – lần 2', TC1], ['Thần chú 1 – lần 3 → góc vào chỗ! ✅', TC1]]) };
-  var DEMO_SWAP = { label: 'Góc trên – trước – phải đã đúng nhà → làm Đổi góc 1 lần',
-    segs: segs([['Đổi góc → 3 góc còn lại về đúng nhà ✅', SPELLS.swap.moves]]) };
-  var DEMO_TWIST = { label: '2 góc chưa có màu vàng ở trên. Xem khối rối rồi tự lành lại nhé!',
-    segs: segs([
-      ['Góc thứ 1: Thần chú 2 – lần 1', TC2], ['Góc thứ 1: Thần chú 2 – lần 2 → vàng đã lên trên ✅', TC2],
-      ['Chỉ xoay tầng trên để đưa góc thứ 2 vào chỗ', 'U'],
-      ['Góc thứ 2: Thần chú 2 – lần 1', TC2], ['Góc thứ 2: lần 2 (vàng chưa lên, làm tiếp)', TC2],
-      ['Góc thứ 2: lần 3', TC2], ['Góc thứ 2: lần 4 → vàng đã lên trên ✅', TC2],
-      ['Xoay tầng trên cho khớp màu → xong! 🎉', "U'"]
-    ]) };
+  /* Tầng trên kiểu clip: mặt vàng (Con cá) → góc (Đèn pha) → cạnh (Đổi cạnh). Kiểm chứng bằng mô phỏng. */
+  function stepYellowFace(n) {
+    return {
+      emoji: '🟨', title: 'Cả mặt vàng', sub: n === 3 ? 'Con cá' : 'Con cá (giống 3x3)',
+      goal: 'Cả mặt trên màu vàng (hàng bên cạnh chưa cần đúng màu).',
+      pics: n === 3
+        ? [{ p: 'GYGYYYYYG', t: 'Con cá 🐟' }, { p: 'GYGYYYGYG', t: 'Chưa có góc vàng' }, { p: 'YYYYYYYYY', t: 'Xong 🎉' }]
+        : [{ p: 'GGYG', n: 2, t: 'Con cá 🐟' }, { p: 'GGGG', n: 2, t: 'Chưa có góc vàng' }, { p: 'YYYY', n: 2, t: 'Xong 🎉' }],
+      tips: [
+        (n === 3 ? 'Mặt trên đã có dấu cộng vàng. ' : 'Màu vàng ở trên. ') + 'Đếm số <b>góc</b> có màu vàng nhìn lên trên.',
+        '<b>1 góc vàng</b> (hình con cá 🐟): xoay tầng trên để góc vàng đó ở <b>trên – trước – trái</b>. Làm <b>Con cá</b>.',
+        '<b>Không có góc vàng</b> nào: xoay tầng trên đến khi góc <b>trên – trước – trái</b> có ô vàng nhìn sang <b>bên trái</b>. Làm Con cá.',
+        '<b>2 góc vàng</b>: xoay tầng trên đến khi góc <b>trên – trước – trái</b> có ô vàng nhìn ra <b>phía trước</b>. Làm Con cá.',
+        'Nhìn lại. Chưa xong thì làm tiếp như trên (1–3 lần) đến khi cả mặt trên vàng.'
+      ],
+      spells: [{ key: 'fish', times: '1–3 lần' }],
+      demos: [{ label: 'Mặt trên có 1 góc vàng (con cá), góc đó ở trên – trước – trái → làm Con cá', segs: segs([['Con cá 🐟 → cả mặt vàng ✅', SPELLS.fish.moves]]) }]
+    };
+  }
+  function stepHeadlights(n) {
+    return {
+      emoji: '🚗', title: 'Góc tầng trên', sub: n === 3 ? 'Đèn pha' : 'Đèn pha (giống 3x3)',
+      goal: n === 3 ? 'Mỗi mặt bên có 2 góc trên cùng màu với tâm (đèn pha ở cả 4 mặt).' : 'Hàng trên khớp màu tầng dưới. Xong khối Rubik 2x2! 🎉',
+      pics: [{ side: n === 3 ? 'BOB' : 'BB', n: n, t: 'Đèn pha 🚗' }],
+      picsHint: 'Hình nhìn 1 mặt bên: 2 góc trên cùng một mặt có cùng màu là đèn pha.',
+      tips: [
+        'Nhìn hàng trên cùng của các mặt bên. <b>Đèn pha</b> 🚗 là khi <b>2 góc</b> trên cùng một mặt có <b>cùng màu</b>.',
+        'Có đèn pha: xoay tầng trên để đèn pha nằm ở <b>mặt sau</b> (phía xa con nhất). Làm <b>Đèn pha</b>.',
+        'Không thấy đèn pha nào: làm Đèn pha 1 lần ở đâu cũng được, rồi tìm lại.',
+        n === 3 ? 'Khi cả 4 mặt có đèn pha: xoay tầng trên cho các góc trùng màu tâm. Ô giữa hàng trên còn sai cũng được, bước sau sẽ sửa.'
+                : 'Khi cả 4 mặt có đèn pha: xoay tầng trên cho khớp màu tầng dưới. Xong! 🎉'
+      ],
+      spells: [{ key: 'headl', times: '1–2 lần' }],
+      demos: [{ label: 'Đèn pha đang ở mặt sau → làm Đèn pha', segs: segs([['Đèn pha 🚗 → các góc về đúng chỗ ✅', SPELLS.headl.moves]]) }]
+    };
+  }
+  function stepLastEdges() {
+    return {
+      emoji: '🏁', title: 'Cạnh cuối cùng', sub: 'Đổi cạnh',
+      goal: 'Cả khối Rubik đã xong! 🏆',
+      pics: [{ side: 'GGG', n: 3, t: 'Mặt đã xong' }],
+      picsHint: 'Hình nhìn 1 mặt bên: cả hàng trên cùng màu tâm là mặt đã xong.',
+      tips: [
+        'Tìm 1 mặt bên đã xong <b>cả hàng trên</b> (3 ô đều trùng màu tâm).',
+        'Cầm khối để mặt đã xong đó ở <b>phía sau</b>. Làm <b>Đổi cạnh</b>.',
+        'Chưa xong? Làm Đổi cạnh thêm 1 lần nữa.',
+        'Không có mặt nào xong cả hàng: làm Đổi cạnh 1 lần ở đâu cũng được, rồi tìm lại.',
+        'Cả khối về đúng màu là con đã giải xong Rubik 3x3! 🏆'
+      ],
+      spells: [{ key: 'edges', times: '1–2 lần' }],
+      demos: [{ label: 'Mặt sau đã xong cả hàng trên → làm Đổi cạnh', segs: segs([['Đổi cạnh 🔁 → xong khối! 🏆', SPELLS.edges.moves]]) }]
+    };
+  }
+
   // Khối lộn xộn thật: chỉ giữ dấu cộng trắng ở đáy (kiểm chứng bằng mô phỏng)
   var DAISY_PRE = "R U R' F' U' F L' U2 L B U B' U' R U2 R' F U F' U2 L' U' L";
   var DEMO_DAISY = { label: 'Bông hoa cúc: 4 cánh trắng quanh tâm vàng. Mỗi cánh: xoay tầng trên cho màu hông trùng tâm, rồi hạ xuống đáy.', pre: DAISY_PRE,
@@ -372,7 +418,7 @@
         { no: 1, name: 'Tầng dưới (màu trắng)', emoji: '🤍', steps: [0],
           goal: 'Mặt đáy toàn màu trắng, hàng dưới cùng của các mặt bên cùng màu với nhau.' },
         { no: 2, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [1, 2],
-          goal: 'Con làm mặt trắng ở trên? Làm thẻ 🔄 Lật khối trước. Rồi làm 2 bước: đưa góc vàng về đúng nhà, xoay cho màu vàng lên trên.' }
+          goal: 'Con làm mặt trắng ở trên? Làm thẻ 🔄 Lật khối trước. Rồi làm 2 bước: cả mặt vàng (Con cá), rồi đưa góc về đúng chỗ (Đèn pha).' }
       ],
       steps: [
         {
@@ -388,32 +434,8 @@
           spells: [{ key: 'tc1', times: 'Lặp 1–5 lần' }],
           demos: [DEMO_CORNER]
         },
-        {
-          emoji: '🏠', title: 'Đưa góc vàng về đúng nhà', sub: 'Thần chú Đổi góc',
-          goal: 'Mỗi góc vàng nằm đúng nhà (chưa cần quay đúng chiều).',
-          tips: [
-            'Góc <b>đúng nhà</b> là góc có đủ 3 màu giống các màu xung quanh nó: màu vàng và 2 màu ở tầng trắng bên dưới.',
-            'Xoay <b>tầng trên</b> đến khi thấy <b>chỉ 1 góc</b> đúng nhà.',
-            'Cầm khối để góc đúng nhà ở <b>trên – trước – phải</b>. Làm <b>Đổi góc</b>.',
-            'Nhìn lại. Chưa xong thì làm <b>Đổi góc</b> thêm 1 lần nữa.',
-            'Xoay mãi không thấy góc nào đúng nhà? Làm <b>Đổi góc</b> 1 lần ở đâu cũng được, rồi tìm lại.'
-          ],
-          spells: [{ key: 'swap', times: '1–2 lần' }],
-          demos: [DEMO_SWAP]
-        },
-        {
-          emoji: '🌟', title: 'Xoay góc vàng lên trên', sub: 'Thần chú 2',
-          goal: 'Mặt trên toàn màu vàng. Xong khối Rubik! 🎉',
-          tips: [
-            'Màu vàng ở trên. Để 1 góc <b>chưa</b> có màu vàng ở trên vào chỗ <b>trên – trước – phải</b>.',
-            'Làm <b>Thần chú 2</b> hai lần. Nhìn góc đó: màu vàng đã lên trên chưa? Chưa thì làm thêm 2 lần.',
-            'Khối bị rối là <b>bình thường</b>! Đừng sợ, đừng xoay cả khối.',
-            'Chỉ xoay <b>tầng trên</b> để đưa góc chưa xong tiếp theo vào chỗ trên – trước – phải. Làm tiếp.',
-            'Khi 4 góc vàng xong, xoay tầng trên là khối về như cũ. 🎉'
-          ],
-          spells: [{ key: 'tc2', times: '2 hoặc 4 lần mỗi góc' }],
-          demos: [DEMO_TWIST]
-        }
+        stepYellowFace(2),
+        stepHeadlights(2)
       ]
     },
     '3x3': {
@@ -425,7 +447,7 @@
         { no: 2, name: 'Tầng giữa', emoji: '🎯', steps: [3],
           goal: 'Hàng giữa của 4 mặt bên trùng màu tâm. Con làm mặt trắng ở trên? Làm thẻ 🔄 Lật khối trước, rồi đưa 4 cạnh vào tầng giữa.' },
         { no: 3, name: 'Tầng trên (màu vàng)', emoji: '💛', steps: [4, 5, 6, 7],
-          goal: 'Mặt trên toàn màu vàng, hàng trên cùng trùng màu. Làm 4 bước: cạnh vàng trước (bước 5, 6), góc vàng sau (bước 7, 8). 2 bước cuối giống hệt 2x2!' }
+          goal: 'Mặt trên toàn màu vàng, hàng trên cùng trùng màu. Làm 4 bước: dấu cộng vàng → cả mặt vàng → góc → cạnh. Con cá và Đèn pha giống hệt 2x2!' }
       ],
       steps: [
         {
@@ -500,43 +522,9 @@
           spells: [{ key: 'cross', times: '1–3 lần' }],
           demos: [{ label: 'Mặt trên đang là đường ngang → làm Bánh mì kẹp → dấu cộng vàng', segs: segs([['Bánh mì kẹp 🥪 → dấu cộng ✅', SPELLS.cross.moves]]) }]
         },
-        {
-          emoji: '🎨', title: 'Cạnh vàng trùng màu', sub: 'Con cá',
-          goal: '4 cạnh vàng có màu bên hông trùng với tâm bên dưới.',
-          tips: [
-            'Xoay <b>tầng trên</b> đến khi có <b>2 cạnh</b> vàng trùng màu tâm bên dưới.',
-            'Cầm khối để 2 cạnh đúng đó ở <b>phía sau</b> và <b>bên phải</b>. Làm <b>Con cá</b>.',
-            '2 cạnh đúng nằm đối diện nhau (trước và sau)? Làm Con cá 1 lần, rồi tìm lại.',
-            '4 cạnh trùng màu là xong bước này.'
-          ],
-          spells: [{ key: 'fish', times: '1–2 lần' }],
-          demos: [{ label: 'Cạnh phía sau và bên phải đã trùng màu → làm Con cá', segs: segs([['Con cá 🐟 → 4 cạnh trùng màu ✅', SPELLS.fish.moves]]) }]
-        },
-        {
-          emoji: '🏠', title: 'Góc vàng về đúng nhà', sub: 'Đổi góc (giống 2x2)',
-          goal: 'Mỗi góc vàng nằm đúng nhà (chưa cần quay đúng chiều).',
-          tips: [
-            'Góc <b>đúng nhà</b> là góc có đủ 3 màu giống 3 tâm xung quanh nó.',
-            'Bước này <b>không xoay tầng trên</b>. Con xoay <b>cả khối</b> để tìm.',
-            'Có 1 góc đúng nhà: cầm khối để nó ở <b>trên – trước – phải</b>, làm <b>Đổi góc</b> 1–2 lần.',
-            'Không có góc nào đúng nhà: làm Đổi góc 1 lần ở đâu cũng được, rồi tìm lại.'
-          ],
-          spells: [{ key: 'swap', times: '1–2 lần' }],
-          demos: [DEMO_SWAP]
-        },
-        {
-          emoji: '🌟', title: 'Xoay góc vàng lên trên', sub: 'Thần chú 2 (giống 2x2)',
-          goal: 'Cả khối Rubik đã xong! 🎉',
-          tips: [
-            'Màu vàng ở trên. Để 1 góc <b>chưa</b> có màu vàng ở trên vào chỗ <b>trên – trước – phải</b>.',
-            'Làm <b>Thần chú 2</b> hai lần. Màu vàng chưa lên trên thì làm thêm 2 lần.',
-            'Khối bị rối là <b>bình thường</b>! Đừng sợ, đừng xoay cả khối.',
-            'Chỉ xoay <b>tầng trên</b> để đưa góc chưa xong tiếp theo vào chỗ trên – trước – phải. Làm tiếp.',
-            'Khi 4 góc xong, xoay tầng trên cho khớp màu. Hoàn thành! 🏆'
-          ],
-          spells: [{ key: 'tc2', times: '2 hoặc 4 lần mỗi góc' }],
-          demos: [DEMO_TWIST]
-        }
+        stepYellowFace(3),
+        stepHeadlights(3),
+        stepLastEdges()
       ]
     }
   };
@@ -561,10 +549,21 @@
 
   function renderMoves(n) {
     var list = ["R", "R'", "L", "L'", "U", "U'", "D", "D'", "F", "F'"];
-    if (n === 3) list = list.concat(["F2", "y"]);
+    if (n === 3) list = list.concat(["F2", "B2", "y"]);
     document.getElementById('moves-grid').innerHTML = list.map(function (m) {
       return '<div class="chip" style="width:auto">' + moveIcon(m, n) + '<span class="lb">' + MOVE_NAME[m] + '</span><span class="code">' + m + '</span></div>';
     }).join('');
+  }
+
+  /* Hình 1 mặt bên: chỉ tô hàng trên cùng theo cols */
+  function rowPic(cols, n) {
+    var map = { B: '#3b82f6', G: '#22c55e', O: '#fb923c', R: '#ef4444', Y: '#facc15', X: '#e5e7eb' };
+    var s = 54 / n, out = '<svg viewBox="0 0 60 60"><rect x="1" y="1" width="58" height="58" rx="9" fill="#1f2937"/>';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+      var col = r === 0 ? map[cols.charAt(c)] : '#e5e7eb';
+      out += '<rect x="' + (3 + c * s + 1.5) + '" y="' + (3 + r * s + 1.5) + '" width="' + (s - 3) + '" height="' + (s - 3) + '" rx="3" fill="' + col + '"/>';
+    }
+    return out + '</svg>';
   }
 
   /* Hình khối nhìn ngang: whiteTop=true → trắng ở trên, hàng trên cùng đúng màu; false → đã lật */
@@ -630,8 +629,8 @@
         '<div class="step-body">' +
           '<div class="goal">🎯 <span>' + st.goal + '</span></div>' +
           (st.picsHtml ? '<div class="pics">' + st.picsHtml(P.n) + '</div>' : '') +
-          (st.pics ? '<div class="pics">' + st.pics.map(function (p) { return '<div class="pic">' + topPic(p.p) + p.t + '</div>'; }).join('') + '</div>' +
-            '<p class="hint">Hình nhìn từ trên xuống. Phía trên hình là phía sau khối.</p>' : '') +
+          (st.pics ? '<div class="pics">' + st.pics.map(function (p) { return '<div class="pic">' + (p.side ? rowPic(p.side, p.n || 3) : topPic(p.p, p.n || 3)) + p.t + '</div>'; }).join('') + '</div>' +
+            '<p class="hint">' + (st.picsHint || 'Hình nhìn từ trên xuống. Phía trên hình là phía sau khối.') + '</p>' : '') +
           '<ol class="tips">' + st.tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
           (st.spells || []).map(function (sp) {
             var S = SPELLS[sp.key];
