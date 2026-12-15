@@ -380,9 +380,9 @@
     </div>
     <div class="card-body">
       <div class="upload-box" id="drop_zone" onclick="document.getElementById('file_input').click()">
-        <input type="file" id="file_input" accept=".xml" style="display:none" onchange="handleFileSelect(event)">
+        <input type="file" id="file_input" accept=".xml" multiple style="display:none" onchange="handleFileSelect(event)">
         <div class="upload-icon">📂</div>
-        <div style="font-weight:600; font-size:14px; margin-bottom:4px;">Kéo thả file XML của bệnh nhân vào đây hoặc nhấn để chọn file</div>
+        <div style="font-weight:600; font-size:14px; margin-bottom:4px;">Kéo thả NHIỀU file XML bệnh nhân vào đây (hoặc nhấn để chọn nhiều file) – gộp thành 1 file XML tổng</div>
         <div style="font-size:12px; color:var(--gray-600);">Hỗ trợ file XML gói KCB, file tổng hợp QĐ 130 / QĐ 4750 / QĐ 3176 (gồm XML1, XML2, XML3, XML4, XML5)</div>
       </div>
 
@@ -426,6 +426,41 @@
           </span>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= DANH SÁCH BỆNH NHÂN ĐÃ NẠP (GỘP XML TỔNG) ================= -->
+  <div class="card" id="card_batch" style="display:none;">
+    <div class="card-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span>🗂️ 3. Danh Sách Hồ Sơ Đã Nạp – Gộp Thành 1 File XML Tổng</span>
+        <span class="tab-badge" id="badge_batch_count" style="background:#dbeafe; color:#1d4ed8; font-weight:bold; font-size:12px;">0 hồ sơ</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label style="font-size:12px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+          <input type="checkbox" id="chk_only_adjusted"> Chỉ gộp hồ sơ có điều chỉnh
+        </label>
+        <button class="btn btn-outline btn-sm" onclick="autoLydoAllBatch()">⚡ Sinh lý do tất cả hồ sơ</button>
+        <button class="btn btn-outline btn-sm" onclick="clearBatch()">🗑️ Xóa danh sách</button>
+        <button class="btn btn-success btn-sm" style="font-weight:700; padding:6px 14px;" onclick="exportBatchXML()">💾 Tải XML Tổng (Tất Cả BN)</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive" style="max-height:260px;">
+        <table>
+          <thead><tr>
+            <th style="width:40px; text-align:center;">STT</th>
+            <th>Tên file</th>
+            <th style="width:110px;">MÃ LK</th>
+            <th>Họ tên</th>
+            <th style="width:150px;">Mã thẻ</th>
+            <th style="width:90px; text-align:center;">Mục sửa</th>
+            <th style="width:150px; text-align:center;">Thao tác</th>
+          </tr></thead>
+          <tbody id="batch_table_body"></tbody>
+        </table>
+      </div>
+      <div style="font-size:12px; color:#64748b; margin-top:8px;">Bấm <b>Xem/Sửa</b> để mở hồ sơ và chỉnh sửa ở các bảng XML 1 ➜ 5 bên dưới; thay đổi được lưu tự động vào danh sách. File tổng chứa nhiều thẻ &lt;TT_HOSO&gt; trong 1 &lt;HOSO_DIEUCHINH_GD&gt;.</div>
     </div>
   </div>
 
@@ -969,11 +1004,11 @@ const dropZone = document.getElementById('drop_zone');
 });
 dropZone.addEventListener('drop', (e) => {
   const dt = e.dataTransfer;
-  if (dt.files.length > 0) processFile(dt.files[0]);
+  if (dt.files.length > 0) processFiles(Array.from(dt.files));
 });
 
 function handleFileSelect(e) {
-  if (e.target.files.length > 0) processFile(e.target.files[0]);
+  if (e.target.files.length > 0) processFiles(Array.from(e.target.files));
   e.target.value = '';
 }
 
@@ -1435,6 +1470,7 @@ function parseXmlString(xmlText, fileName) {
 }
 
 function finishLoading(fileName, msg) {
+  window.__lastLoadOk = true;
   // Cập nhật Banner thông tin bệnh nhân
   document.getElementById('patient_bar').style.display = 'flex';
   document.getElementById('pb_ho_ten').value = currentPatient.hoTen || '';
@@ -2564,6 +2600,175 @@ function formatDateTime(dtStr) {
   const mi = dtStr.length >= 12 ? dtStr.substring(10, 12) : '';
   if (h && mi) return `${d}/${m}/${y} ${h}:${mi}`;
   return `${d}/${m}/${y}`;
+}
+
+
+// ================= GỘP NHIỀU HỒ SƠ -> 1 XML TỔNG =================
+let batchList = []; // [{fileName, snap}]
+let batchActive = -1;
+
+function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function takeSnapshot() {
+  return deepClone({
+    currentPatient, listXml1Fields, listXml2, listXml3, listXml4, listXml5,
+    trangThaiXml1: document.getElementById('xml1_trang_thai').value
+  });
+}
+
+function applySnapshot(snap) {
+  const c = deepClone(snap);
+  currentPatient = c.currentPatient; listXml1Fields = c.listXml1Fields;
+  listXml2 = c.listXml2; listXml3 = c.listXml3; listXml4 = c.listXml4; listXml5 = c.listXml5;
+  document.getElementById('xml1_trang_thai').value = c.trangThaiXml1 || '2';
+}
+
+function syncActiveToBatch() {
+  if (batchActive >= 0 && batchList[batchActive]) batchList[batchActive].snap = takeSnapshot();
+}
+
+function snapAdjCount(snap) {
+  const x1 = snap.listXml1Fields.filter(f => f.selected && (f.dc || '').trim().length > 0).length;
+  let o = 0;
+  [...snap.listXml2, ...snap.listXml3, ...snap.listXml4, ...snap.listXml5].forEach(c => {
+    o += c.trangThai === '1' ? 1 : c.adjustments.length;
+  });
+  return x1 + o + (snap.trangThaiXml1 === '1' ? 1 : 0);
+}
+
+function readFileText(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = e => resolve(e.target.result);
+    r.onerror = () => reject(new Error('Không đọc được file ' + file.name));
+    r.readAsText(file, 'utf-8');
+  });
+}
+
+async function processFiles(files) {
+  files = files.filter(f => /\.xml$/i.test(f.name));
+  if (!files.length) { alert('Vui lòng chọn file .xml'); return; }
+  syncActiveToBatch();
+  let ok = 0, fail = [];
+  for (const f of files) {
+    document.getElementById('file_status').textContent = `Đang đọc ${ok + fail.length + 1}/${files.length}: ${f.name}...`;
+    try {
+      const text = await readFileText(f);
+      window.__lastLoadOk = false;
+      const origAlert = window.alert; window.alert = () => {};
+      try { parseXmlString(text, f.name); } finally { window.alert = origAlert; }
+      if (!window.__lastLoadOk || !currentPatient.maLk) { fail.push(f.name); continue; }
+      batchList.push({ fileName: f.name, snap: takeSnapshot() });
+      batchActive = batchList.length - 1;
+      ok++;
+    } catch (err) { fail.push(f.name); }
+  }
+  renderBatchTable();
+  document.getElementById('file_status').textContent =
+    `Đã nạp ${ok}/${files.length} file` + (fail.length ? ` – lỗi: ${fail.join(', ')}` : '') + ` | Tổng ${batchList.length} hồ sơ`;
+  if (fail.length) alert('Không nhận diện được hồ sơ trong file:\n' + fail.join('\n'));
+}
+
+function renderBatchTable() {
+  const card = document.getElementById('card_batch');
+  card.style.display = batchList.length ? 'block' : 'none';
+  document.getElementById('badge_batch_count').textContent = `${batchList.length} hồ sơ`;
+  const tb = document.getElementById('batch_table_body');
+  tb.innerHTML = '';
+  batchList.forEach((b, i) => {
+    const p = b.snap.currentPatient;
+    const tr = document.createElement('tr');
+    if (i === batchActive) tr.style.background = '#eff6ff';
+    tr.innerHTML = `
+      <td style="text-align:center;">${i + 1}</td>
+      <td>${escapeHtml(b.fileName)}</td>
+      <td style="font-weight:700;">${escapeHtml(p.maLk || '')}</td>
+      <td>${escapeHtml(p.hoTen || '')}</td>
+      <td>${escapeHtml(p.maThe || '')}</td>
+      <td style="text-align:center;"><b>${snapAdjCount(b.snap)}</b></td>
+      <td style="text-align:center;">
+        <button class="btn btn-outline btn-sm" onclick="openBatchItem(${i})">Xem/Sửa</button>
+        <button class="btn btn-danger btn-sm" onclick="removeBatchItem(${i})">Xóa</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function openBatchItem(i) {
+  syncActiveToBatch();
+  batchActive = i;
+  applySnapshot(batchList[i].snap);
+  finishLoading(batchList[i].fileName, `Đang mở hồ sơ ${i + 1}/${batchList.length}: ${currentPatient.hoTen || currentPatient.maLk}`);
+  renderBatchTable();
+}
+
+function removeBatchItem(i) {
+  if (!confirm('Xóa hồ sơ này khỏi danh sách gộp?')) return;
+  syncActiveToBatch();
+  batchList.splice(i, 1);
+  if (batchActive === i) batchActive = -1;
+  else if (batchActive > i) batchActive--;
+  renderBatchTable();
+}
+
+function clearBatch() {
+  if (!batchList.length || !confirm('Xóa toàn bộ danh sách hồ sơ đã nạp?')) return;
+  batchList = []; batchActive = -1;
+  renderBatchTable();
+}
+
+function autoLydoAllBatch() {
+  syncActiveToBatch();
+  const keep = batchActive;
+  batchList.forEach((b, i) => {
+    applySnapshot(b.snap);
+    listXml1Fields.forEach(f => {
+      if (f.selected && (f.dc || '').trim() && !(f.lydo || '').trim()) f.lydo = suggestLydoDieuChinh(f.name, f.goc, f.dc, '1', '2');
+    });
+    [...listXml2, ...listXml3, ...listXml4, ...listXml5].forEach(c => {
+      (c.adjustments || []).forEach(a => {
+        if (!(a.lydoDc || '').trim()) a.lydoDc = suggestLydoDieuChinh(a.field, a.goc, a.dc, c.sobangXml, '2');
+      });
+    });
+    b.snap = takeSnapshot();
+  });
+  if (keep >= 0) openBatchItem(keep); else renderBatchTable();
+  alert('Đã sinh lý do điều chỉnh cho tất cả hồ sơ còn thiếu.');
+}
+
+function generateBatchXmlString() {
+  syncActiveToBatch();
+  const onlyAdj = document.getElementById('chk_only_adjusted').checked;
+  const keep = batchActive >= 0 ? takeSnapshot() : null;
+  const blocks = [];
+  batchList.forEach(b => {
+    if (onlyAdj && snapAdjCount(b.snap) === 0) return;
+    applySnapshot(b.snap);
+    const one = generateXml09String();
+    b.snap = takeSnapshot(); // lưu hosoId đã sinh
+    const m = one.match(/<TT_HOSO[\s\S]*<\/TT_HOSO>/);
+    if (m) blocks.push(m[0]);
+  });
+  if (keep) applySnapshot(keep);
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<HOSO_DIEUCHINH_GD>\n';
+  xml += blocks.map(x => '  ' + x.replace(/^\s+/, '')).join('\n');
+  xml += '\n</HOSO_DIEUCHINH_GD>\n';
+  return { xml, count: blocks.length };
+}
+
+function exportBatchXML() {
+  if (!batchList.length) { alert('Chưa có hồ sơ nào. Hãy nạp nhiều file XML bệnh nhân.'); return; }
+  const { xml, count } = generateBatchXmlString();
+  if (!count) { alert('Không có hồ sơ nào có điều chỉnh để gộp (đang bật "Chỉ gộp hồ sơ có điều chỉnh").'); return; }
+  const blob = new Blob([xml], { type: 'application/xml;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const n = new Date();
+  const ts = `${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}`;
+  a.href = url; a.download = `MAU_09_BH_TONG_${count}HS_${ts}.xml`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  alert(`Đã xuất file XML tổng gồm ${count} hồ sơ: ${a.download}`);
 }
 
 // NẠP DỮ LIỆU MẪU ĐẦY ĐỦ 5 BẢNG XML (XML1 -> XML5)
