@@ -1049,83 +1049,67 @@ function submitPasteXml() {
 }
 
 function processFile(file) {
-  if (!file) return;
-  document.getElementById('file_status').textContent = `Đang đọc file: ${file.name} (${(file.size / 1024).toFixed(1)} KB)...`;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      parseXmlString(e.target.result, file.name);
-    } catch (err) {
-      console.error(err);
-      alert('Lỗi xử lý file XML: ' + err.message);
-      document.getElementById('file_status').textContent = 'Lỗi nạp file: ' + err.message;
-    }
-  };
-  reader.onerror = function() {
-    alert('Không thể đọc file từ thiết bị!');
-    document.getElementById('file_status').textContent = 'Lỗi đọc file từ đĩa.';
-  };
-  reader.readAsText(file, 'utf-8');
+  processFiles([file]);
 }
 
-// BÓC TÁCH XML ĐA ĐỊNH DẠNG:
-// 1. File Giám định Cổng BHXH (GIAMDINHHS) chứa Base64 NOIDUNGFILE hoặc XML con
-// 2. File Mẫu 09/BH đã tạo (HOSO_DIEUCHINH_GD) có hoặc không có chữ ký số
-// 3. File XML trực tiếp từ HIS (XML1 -> XML5)
-function parseXmlString(xmlText, fileName) {
-  try {
-    if (!xmlText) return;
+function resetCurrentPatientState() {
+  currentPatient = { xml1Id: '', maLk: '', maBn: '', hoTen: '', maThe: '', ngayVao: '', ngayRa: '', kyQt: '', hosoId: '' };
+  listXml1Fields = [];
+  listXml2 = [];
+  listXml3 = [];
+  listXml4 = [];
+  listXml5 = [];
+}
 
-    // 1. Làm sạch ký tự BOM và khoảng trắng trước thẻ XML
-    xmlText = xmlText.replace(/^\uFEFF/, '').trim();
-    const xmlStart = xmlText.indexOf('<?xml');
-    if (xmlStart > 0) {
-      xmlText = xmlText.substring(xmlStart);
-    } else if (xmlStart === -1 && xmlText.indexOf('<') > 0) {
-      xmlText = xmlText.substring(xmlText.indexOf('<'));
+// BÓC TÁCH XML ĐA ĐỊNH DẠNG (HỖ TRỢ FILE CHỨA 1 HOẶC NHIỀU <HOSO> / <TT_HOSO>):
+function parseXmlToSnapshots(xmlText, fileName) {
+  const snapshots = [];
+  if (!xmlText) return snapshots;
+
+  xmlText = xmlText.replace(/^\uFEFF/, '').trim();
+  const xmlStart = xmlText.indexOf('<?xml');
+  if (xmlStart > 0) xmlText = xmlText.substring(xmlStart);
+  else if (xmlStart === -1 && xmlText.indexOf('<') > 0) xmlText = xmlText.substring(xmlText.indexOf('<'));
+
+  const parser = new DOMParser();
+  let doc = parser.parseFromString(xmlText, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length > 0) {
+    const repaired = xmlText.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[a-fA-F0-9]+);)/g, '&amp;');
+    const docRepaired = parser.parseFromString(repaired, 'text/xml');
+    if (docRepaired.getElementsByTagName('parsererror').length === 0) doc = docRepaired;
+    else {
+      const errMsg = doc.getElementsByTagName('parsererror')[0].textContent;
+      throw new Error('Lỗi cú pháp XML: ' + errMsg.substring(0, 180));
     }
+  }
 
-    const parser = new DOMParser();
-    let doc = parser.parseFromString(xmlText, 'text/xml');
-
-    // Tự động sửa lỗi dấu & trần nếu có parsererror
-    if (doc.getElementsByTagName('parsererror').length > 0) {
-      const repaired = xmlText.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[a-fA-F0-9]+);)/g, '&amp;');
-      const docRepaired = parser.parseFromString(repaired, 'text/xml');
-      if (docRepaired.getElementsByTagName('parsererror').length === 0) {
-        doc = docRepaired;
-      } else {
-        const errMsg = doc.getElementsByTagName('parsererror')[0].textContent;
-        alert('Lỗi cú pháp XML trong file! Vui lòng kiểm tra lại file.\nChi tiết: ' + errMsg.substring(0, 180));
-        return;
-      }
+  const getVal = (node, tagList) => {
+    if (!node) return '';
+    for (const t of tagList) {
+      const el = node.querySelector(t);
+      if (el && el.textContent.trim()) return el.textContent.trim();
     }
+    return '';
+  };
 
-    const getVal = (node, tagList) => {
-      if (!node) return '';
-      for (const t of tagList) {
-        const el = node.querySelector(t);
-        if (el && el.textContent.trim()) return el.textContent.trim();
-      }
-      return '';
+  // ================= TRƯỜNG HỢP 1: FILE MẪU 09/BH (<HOSO_DIEUCHINH_GD>) =================
+  const isMau09 = doc.querySelector('HOSO_DIEUCHINH_GD, TT_HOSO') !== null;
+  if (isMau09) {
+    const ttMauGlobal = doc.querySelector('TT_MAU');
+    const applyTtMau = (ttMau) => {
+      if (!ttMau) return;
+      const cskcb = getVal(ttMau, ['MA_CSKCB']); if (cskcb) document.getElementById('cfg_ma_cskcb').value = cskcb;
+      const ngLap = getVal(ttMau, ['NGUOILAPBIEU']); if (ngLap) document.getElementById('cfg_nguoi_lap').value = ngLap;
+      const thuTruong = getVal(ttMau, ['THUTRUONG_DV']); if (thuTruong) document.getElementById('cfg_thu_truong').value = thuTruong;
+      const ngayLap = getVal(ttMau, ['NGAYTHANGNAM']); if (ngayLap) document.getElementById('cfg_ngay_lap').value = ngayLap;
     };
+    const ttHosoNodes = doc.querySelectorAll('TT_HOSO');
+    const scopes = ttHosoNodes.length > 0 ? Array.from(ttHosoNodes) : [doc];
 
-    // ================= TRƯỜNG HỢP 1: FILE MẪU 09/BH ĐÃ CÓ (<HOSO_DIEUCHINH_GD>) =================
-    const isMau09 = doc.querySelector('HOSO_DIEUCHINH_GD, TT_HOSO') !== null;
-    if (isMau09) {
-      const ttMau = doc.querySelector('TT_MAU');
-      if (ttMau) {
-        const cskcb = getVal(ttMau, ['MA_CSKCB']);
-        if (cskcb) document.getElementById('cfg_ma_cskcb').value = cskcb;
-        const ngLap = getVal(ttMau, ['NGUOILAPBIEU']);
-        if (ngLap) document.getElementById('cfg_nguoi_lap').value = ngLap;
-        const thuTruong = getVal(ttMau, ['THUTRUONG_DV']);
-        if (thuTruong) document.getElementById('cfg_thu_truong').value = thuTruong;
-        const ngayLap = getVal(ttMau, ['NGAYTHANGNAM']);
-        if (ngayLap) document.getElementById('cfg_ngay_lap').value = ngayLap;
-      }
-
-      const ttXml1 = doc.querySelector('TT_XML1');
+    scopes.forEach(scope => {
+      resetCurrentPatientState();
+      applyTtMau(scope.querySelector('TT_MAU') || ttMauGlobal);
+      const ttXml1 = scope.querySelector('TT_XML1');
       if (ttXml1) {
         currentPatient.maLk = getVal(ttXml1, ['MA_LK', 'maLk']);
         currentPatient.maBn = getVal(ttXml1, ['MA_BN', 'maBn']);
@@ -1135,132 +1119,69 @@ function parseXmlString(xmlText, fileName) {
         currentPatient.ngayRa = getVal(ttXml1, ['NGAY_RA', 'ngayRa']);
         currentPatient.kyQt = getVal(ttXml1, ['KY_QT', 'KY_QUYET_TOAN', 'kyQt']) || (currentPatient.ngayRa ? currentPatient.ngayRa.substring(0, 6) : '202609');
         currentPatient.xml1Id = getVal(ttXml1, ['XML1_ID', 'ID_XML1']) || '';
-        const ttChung = getVal(ttXml1, ['TRANGTHAI']) || '2';
-        document.getElementById('xml1_trang_thai').value = ttChung;
+        document.getElementById('xml1_trang_thai').value = getVal(ttXml1, ['TRANGTHAI']) || '2';
       }
+      if (scope.getAttribute && scope.getAttribute('Id')) currentPatient.hosoId = scope.getAttribute('Id');
 
-      // Xây dựng danh sách trường XML1
-      listXml1Fields = [];
       let stt1 = 1;
       for (const [fName, fDesc] of Object.entries(XML1_DICT)) {
-        listXml1Fields.push({
-          stt: stt1++, name: fName, desc: fDesc, goc: currentPatient[fName] || '', dc: '', lydo: '', selected: false
-        });
+        listXml1Fields.push({ stt: stt1++, name: fName, desc: fDesc, goc: currentPatient[fName] || '', dc: '', lydo: '', selected: false });
       }
-
-      // Nạp các điều chỉnh XML1 từ <DS_XML1_DIEUCHINH>
-      const xml1DcNodes = doc.querySelectorAll('DS_XML1_DIEUCHINH > TT_XML1_DC');
-      xml1DcNodes.forEach(node => {
+      scope.querySelectorAll('DS_XML1_DIEUCHINH > TT_XML1_DC').forEach(node => {
         const truong = getVal(node, ['TRUONG_TT_DIEUCHINH', 'TRUONG_TT_GOC']);
         const ttGoc = getVal(node, ['TT_GOC']);
         const ttDc = getVal(node, ['TT_DIEUCHINH']);
         const lyDo = getVal(node, ['LYDO_DIEUCHINH']);
-
         let f = listXml1Fields.find(x => x.name === truong);
         if (!f && typeof XML1_ALIASES !== 'undefined') {
           for (const [canon, alts] of Object.entries(XML1_ALIASES)) {
-            if (alts.includes(truong)) {
-              f = listXml1Fields.find(x => x.name === canon);
-              break;
-            }
+            if (alts.includes(truong)) { f = listXml1Fields.find(x => x.name === canon); break; }
           }
         }
-        if (f) {
-          f.selected = true;
-          f.goc = ttGoc || f.goc;
-          f.dc = ttDc;
-          f.lydo = lyDo;
-        } else {
-          listXml1Fields.push({
-            stt: stt1++, name: truong, desc: 'Trường điều chỉnh', goc: ttGoc, dc: ttDc, lydo: lyDo, selected: true
-          });
-        }
+        if (f) { f.selected = true; f.goc = ttGoc || f.goc; f.dc = ttDc; f.lydo = lyDo; }
+        else listXml1Fields.push({ stt: stt1++, name: truong, desc: 'Trường điều chỉnh', goc: ttGoc, dc: ttDc, lydo: lyDo, selected: true });
       });
 
-      const ttHosoEl = doc.querySelector('TT_HOSO');
-      if (ttHosoEl && ttHosoEl.getAttribute('Id')) {
-        currentPatient.hosoId = ttHosoEl.getAttribute('Id');
-      }
-
-      // Nạp các điều chỉnh chi phí từ <DSCP_DIEUCHINH>
-      listXml2 = []; listXml3 = []; listXml4 = []; listXml5 = [];
-      const cpNodes = doc.querySelectorAll('DSCP_DIEUCHINH > CHIPHI, DSCP_DIEUCHINH > CHIPHI_DIEUCHINH');
       const itemsMap = {};
-
-      cpNodes.forEach((node, nodeIdx) => {
+      scope.querySelectorAll('DSCP_DIEUCHINH > CHIPHI, DSCP_DIEUCHINH > CHIPHI_DIEUCHINH').forEach((node, nodeIdx) => {
         if (node.tagName === 'CHIPHI' || !node.querySelector('DS_TRUONG_DIEUCHINH')) {
-          // Chuẩn file Mẫu 09/BH: Mỗi thẻ <CHIPHI> là một trường điều chỉnh
           const soBang = getVal(node, ['SOBANG_XML', 'SO_BANG_XML']) || '3';
           const sttXml = getVal(node, ['STT_XML']) || String(nodeIdx + 1);
           const key = `${soBang}_${sttXml}`;
-
           if (!itemsMap[key]) {
             itemsMap[key] = {
-              id: key,
-              sobangXml: soBang,
-              sttXml: sttXml,
-              idCp: getVal(node, ['ID_CP']) || '',
-              maDv: '',
-              tenDv: '',
-              dvt: '',
-              ngayYl: getVal(node, ['NGAY_YL']),
-              maBs: '',
-              donGia: '',
-              soLuong: '',
-              thanhTien: '',
-              rawFields: {},
-              adjustments: [],
+              id: key, sobangXml: soBang, sttXml: sttXml, idCp: getVal(node, ['ID_CP']) || '',
+              maDv: '', tenDv: '', dvt: '', ngayYl: getVal(node, ['NGAY_YL']),
+              maBs: '', donGia: '', soLuong: '', thanhTien: '', rawFields: {}, adjustments: [],
               trangThai: getVal(node, ['TRANGTHAI', 'TRANG_THAI']) || '2',
-              tuchoi: getVal(node, ['TUCHOI']) || '0',
-              lydoTuchoi: getVal(node, ['LYDO']) || '',
-              lydoDc: getVal(node, ['LYDO_DIEUCHINH']) || ''
+              tuchoi: getVal(node, ['TUCHOI']) || '0', lydoTuchoi: getVal(node, ['LYDO']) || '', lydoDc: getVal(node, ['LYDO_DIEUCHINH']) || ''
             };
           }
-
           const item = itemsMap[key];
-          const trGoc = getVal(node, ['TRUONG_TT_GOC']);
-          const ttGoc = getVal(node, ['TT_GOC']);
-          const trDc = getVal(node, ['TRUONG_TT_DIEUCHINH']) || trGoc;
-          const ttDc = getVal(node, ['TT_DIEUCHINH']);
+          const trGoc = getVal(node, ['TRUONG_TT_GOC']), ttGoc = getVal(node, ['TT_GOC']);
+          const trDc = getVal(node, ['TRUONG_TT_DIEUCHINH']) || trGoc, ttDc = getVal(node, ['TT_DIEUCHINH']);
           const lydoDc = getVal(node, ['LYDO_DIEUCHINH']);
-
           if (trGoc) {
             item.rawFields[trGoc] = ttGoc;
-            if (trGoc === 'MA_DICH_VU' || trGoc === 'MA_THUOC') item.maDv = ttGoc;
-            if (trGoc === 'TEN_DICH_VU' || trGoc === 'TEN_THUOC') item.tenDv = ttGoc;
-            if (trGoc === 'DON_GIA_BV' || trGoc === 'DON_GIA') item.donGia = ttGoc;
-            if (trGoc === 'THANH_TIEN_BV' || trGoc === 'THANH_TIEN') item.thanhTien = ttGoc;
+            if (trGoc === 'MA_DICH_VU' || trGoc === 'MA_THUOC' || trGoc === 'MA_VAT_TU') item.maDv = ttGoc;
+            if (trGoc === 'TEN_DICH_VU' || trGoc === 'TEN_THUOC' || trGoc === 'TEN_VAT_TU') item.tenDv = ttGoc;
+            if (trGoc === 'DON_GIA_BV' || trGoc === 'DON_GIA_BH' || trGoc === 'DON_GIA') item.donGia = ttGoc;
+            if (trGoc === 'THANH_TIEN_BV' || trGoc === 'THANH_TIEN_BH' || trGoc === 'THANH_TIEN') item.thanhTien = ttGoc;
             if (trGoc === 'SO_LUONG') item.soLuong = ttGoc;
             if (trGoc === 'MA_BAC_SI') item.maBs = ttGoc;
             if (trGoc === 'DON_VI_TINH') item.dvt = ttGoc;
             if (trGoc === 'MA_CHI_SO') item.maChiSo = ttGoc;
             if (trGoc === 'TEN_CHI_SO') item.tenChiSo = ttGoc;
           }
-
-          if (item.trangThai === '2' && trDc && ttDc) {
-            item.adjustments.push({
-              field: trDc,
-              goc: ttGoc,
-              dc: ttDc,
-              lydoDc: lydoDc || ''
-            });
-          }
+          if (item.trangThai === '2' && trDc && ttDc) item.adjustments.push({ field: trDc, goc: ttGoc, dc: ttDc, lydoDc: lydoDc || '' });
         } else {
-          // Định dạng lồng <CHIPHI_DIEUCHINH> cũ
           const soBang = getVal(node, ['SO_BANG_XML']) || '3';
           const sttXml = getVal(node, ['STT_XML']) || String(nodeIdx + 1);
           const key = `${soBang}_${sttXml}`;
-
           const adjs = [];
           node.querySelectorAll('DS_TRUONG_DIEUCHINH > TRUONG_DIEUCHINH').forEach(tdc => {
-            adjs.push({
-              field: getVal(tdc, ['TEN_TRUONG']),
-              goc: getVal(tdc, ['TT_GOC']),
-              dc: getVal(tdc, ['TT_DIEUCHINH']),
-              lydoDc: getVal(tdc, ['LYDO_DIEUCHINH']) || getVal(node, ['LYDO_DIEUCHINH']) || ''
-            });
+            adjs.push({ field: getVal(tdc, ['TEN_TRUONG']), goc: getVal(tdc, ['TT_GOC']), dc: getVal(tdc, ['TT_DIEUCHINH']), lydoDc: getVal(tdc, ['LYDO_DIEUCHINH']) || getVal(node, ['LYDO_DIEUCHINH']) || '' });
           });
-
           itemsMap[key] = {
             id: key, sobangXml: soBang, sttXml: sttXml, idCp: getVal(node, ['ID_CP']) || '',
             maDv: getVal(node, ['MA_DICH_VU']), tenDv: getVal(node, ['TEN_DICH_VU']),
@@ -1268,55 +1189,48 @@ function parseXmlString(xmlText, fileName) {
             maBs: getVal(node, ['MA_BAC_SI']), donGia: getVal(node, ['DON_GIA']),
             soLuong: getVal(node, ['SO_LUONG']), thanhTien: getVal(node, ['THANH_TIEN']),
             rawFields: {}, adjustments: adjs, trangThai: getVal(node, ['TRANG_THAI', 'TRANGTHAI']) || '2',
-            tuchoi: getVal(node, ['TUCHOI']) || '0', lydoTuchoi: getVal(node, ['LYDO']) || '',
-            lydoDc: getVal(node, ['LYDO_DIEUCHINH']) || ''
+            tuchoi: getVal(node, ['TUCHOI']) || '0', lydoTuchoi: getVal(node, ['LYDO']) || '', lydoDc: getVal(node, ['LYDO_DIEUCHINH']) || ''
           };
         }
       });
-
       Object.values(itemsMap).forEach(item => {
-        if (!item.tenDv && !item.maDv) {
-          item.tenDv = `Dòng chi phí ${item.sttXml}`;
-        }
+        if (!item.tenDv && !item.maDv) item.tenDv = `Dòng chi phí ${item.sttXml}`;
         if (item.sobangXml === '2') listXml2.push(item);
         else if (item.sobangXml === '3') listXml3.push(item);
         else if (item.sobangXml === '4') listXml4.push(item);
         else if (item.sobangXml === '5') listXml5.push(item);
       });
+      if (currentPatient.maLk) snapshots.push({ fileName, snap: takeSnapshot() });
+    });
+    return snapshots;
+  }
 
-      finishLoading(fileName, `Đã nạp thành công Mẫu 09/BH: ${currentPatient.hoTen || currentPatient.maLk}`);
-      return;
-    }
+  // ================= TRƯỜNG HỢP 2 & 3: FILE GỐC TỪ HIS / CỔNG GIÁM ĐỊNH (GIAMDINHHS / XML1-5) =================
+  const maCskcbEl = doc.querySelector('THONGTINDONVI > MACSKCB, MACSKCB');
+  if (maCskcbEl && maCskcbEl.textContent.trim()) {
+    document.getElementById('cfg_ma_cskcb').value = maCskcbEl.textContent.trim();
+  }
 
-    // ================= TRƯỜNG HỢP 2 & 3: FILE GỐC TỪ HIS / CỔNG GIÁM ĐỊNH (GIAMDINHHS / XML1-5) =================
-    // 1. Kiểm tra mã CSKCB từ THONGTINDONVI
-    const maCskcbEl = doc.querySelector('THONGTINDONVI > MACSKCB, MACSKCB');
-    if (maCskcbEl && maCskcbEl.textContent.trim()) {
-      document.getElementById('cfg_ma_cskcb').value = maCskcbEl.textContent.trim();
-    }
+  const hosoNodes = doc.querySelectorAll('DANHSACHHOSO > HOSO, HOSO');
+  const hosoScopes = hosoNodes.length > 0 ? Array.from(hosoNodes) : [doc];
 
-    // 2. Kiểm tra nếu có các thẻ <FILEHOSO> (Gói hồ sơ Cổng BHXH)
+  hosoScopes.forEach(scope => {
+    resetCurrentPatientState();
     let xml1Doc = null, xml2Doc = null, xml3Doc = null, xml4Doc = null, xml5Doc = null;
-    const fileHosoList = doc.querySelectorAll('FILEHOSO');
+    const fileHosoList = scope.querySelectorAll('FILEHOSO');
     if (fileHosoList.length > 0) {
       fileHosoList.forEach(fh => {
         const loai = (fh.querySelector('LOAIHOSO')?.textContent || '').trim().toUpperCase();
         const noidungNode = fh.querySelector('NOIDUNGFILE');
         if (!noidungNode) return;
-
         let subDoc = null;
         if (noidungNode.children.length > 0) {
           subDoc = noidungNode;
         } else {
           let rawTxt = (noidungNode.textContent || '').trim();
-          if (rawTxt && !rawTxt.startsWith('<')) {
-            rawTxt = decodeBase64Utf8(rawTxt);
-          }
-          if (rawTxt) {
-            subDoc = parser.parseFromString(rawTxt, 'text/xml');
-          }
+          if (rawTxt && !rawTxt.startsWith('<')) rawTxt = decodeBase64Utf8(rawTxt);
+          if (rawTxt) subDoc = parser.parseFromString(rawTxt, 'text/xml');
         }
-
         if (subDoc) {
           if (loai === 'XML1') xml1Doc = subDoc;
           else if (loai === 'XML2') xml2Doc = subDoc;
@@ -1327,141 +1241,134 @@ function parseXmlString(xmlText, fileName) {
       });
     }
 
-    // Nạp Bảng XML 1
-    const xml1Source = xml1Doc || doc;
+    const xml1Source = xml1Doc || (hosoNodes.length === 0 ? doc : null);
+    if (!xml1Source) return;
     let xml1Node = xml1Source.querySelector('THONGTINBENHNHAN, TONG_HOP, TT_XML1, XML1');
-    if (!xml1Node) xml1Node = xml1Source.documentElement;
+    if (!xml1Node) xml1Node = xml1Source.documentElement || xml1Source;
 
     currentPatient.maLk = getVal(xml1Node, ['MA_LK', 'maLk']);
+    if (!currentPatient.maLk) return;
     currentPatient.maBn = getVal(xml1Node, ['MA_BN', 'maBn']);
     currentPatient.hoTen = getVal(xml1Node, ['HO_TEN', 'hoTen', 'HOTEN']);
     currentPatient.maThe = getVal(xml1Node, ['MA_THE', 'MA_THE_BHYT', 'maThe', 'SO_THE_BHYT']);
     currentPatient.ngayVao = getVal(xml1Node, ['NGAY_VAO', 'ngayVao']);
     currentPatient.ngayRa = getVal(xml1Node, ['NGAY_RA', 'ngayRa']);
-
     let kyQt = getVal(xml1Node, ['KY_QT', 'KY_QUYET_TOAN', 'kyQt']);
-    if (!kyQt && currentPatient.ngayRa && currentPatient.ngayRa.length >= 6) {
-      kyQt = currentPatient.ngayRa.substring(0, 6);
-    }
+    if (!kyQt && currentPatient.ngayRa && currentPatient.ngayRa.length >= 6) kyQt = currentPatient.ngayRa.substring(0, 6);
     currentPatient.kyQt = kyQt || '202609';
     currentPatient.xml1Id = getVal(xml1Node, ['XML1_ID', 'ID_XML1', 'id']) || currentPatient.maLk || '';
+    document.getElementById('xml1_trang_thai').value = '2';
 
-    listXml1Fields = [];
     const xml1Found = {};
-    xml1Node.querySelectorAll('*').forEach(el => {
-      if (el.children.length === 0) xml1Found[el.tagName] = el.textContent.trim();
-    });
-
+    xml1Node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) xml1Found[el.tagName] = el.textContent.trim(); });
     let stt1 = 1;
     for (const [fName, fDesc] of Object.entries(XML1_DICT)) {
       let valGoc = xml1Found[fName];
       if (valGoc === undefined && typeof XML1_ALIASES !== 'undefined' && XML1_ALIASES[fName]) {
         for (const alt of XML1_ALIASES[fName]) {
-          if (xml1Found[alt] !== undefined) {
-            valGoc = xml1Found[alt];
-            delete xml1Found[alt];
-            break;
-          }
+          if (xml1Found[alt] !== undefined) { valGoc = xml1Found[alt]; delete xml1Found[alt]; break; }
         }
       }
-      if (valGoc === undefined) {
-        valGoc = currentPatient[fName] || '';
-      }
-      listXml1Fields.push({
-        stt: stt1++, name: fName, desc: fDesc, goc: valGoc, dc: '', lydo: '', selected: false
-      });
+      if (valGoc === undefined) valGoc = currentPatient[fName] || '';
+      listXml1Fields.push({ stt: stt1++, name: fName, desc: fDesc, goc: valGoc, dc: '', lydo: '', selected: false });
       delete xml1Found[fName];
     }
     for (const [extraK, extraV] of Object.entries(xml1Found)) {
-      listXml1Fields.push({
-        stt: stt1++, name: extraK, desc: 'Trường khác trong XML', goc: extraV, dc: '', lydo: '', selected: false
+      listXml1Fields.push({ stt: stt1++, name: extraK, desc: 'Trường khác trong XML', goc: extraV, dc: '', lydo: '', selected: false });
+    }
+
+    // XML 2 (Thuốc)
+    let stt2 = 1;
+    const xml2Source = xml2Doc || (hosoNodes.length === 0 ? doc : null);
+    if (xml2Source) {
+      xml2Source.querySelectorAll('CHI_TIET_THUOC, THUOC, DSACH_CHI_TIET_THUOC > *').forEach(node => {
+        if (node.children.length === 0) return;
+        const ma = getVal(node, ['MA_THUOC', 'MA_THUOC_CS']);
+        const ten = getVal(node, ['TEN_THUOC']);
+        if (!ma && !ten) return;
+        const rawF = {};
+        node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
+        listXml2.push({
+          id: '2_' + stt2, sobangXml: '2', sttXml: getVal(node, ['STT']) || stt2, idCp: getVal(node, ['ID_CP', 'ID']) || '',
+          maDv: ma, tenDv: ten, dvt: getVal(node, ['DON_VI_TINH']), ngayYl: getVal(node, ['NGAY_YL', 'NGAY_VAO']) || currentPatient.ngayVao,
+          maBs: getVal(node, ['MA_BAC_SI', 'MA_BS']), donGia: getVal(node, ['DON_GIA', 'DON_GIA_BH', 'DON_GIA_BV', 'GIA']),
+          soLuong: getVal(node, ['SO_LUONG', 'SL']), thanhTien: getVal(node, ['THANH_TIEN', 'THANH_TIEN_BH', 'THANH_TIEN_BV']),
+          rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+        });
+        stt2++;
       });
     }
 
-    // Nạp Bảng XML 2 (Thuốc)
-    listXml2 = [];
-    let stt2 = 1;
-    const xml2Source = xml2Doc || doc;
-    const thuocNodes = xml2Source.querySelectorAll('CHI_TIET_THUOC, THUOC, DSACH_CHI_TIET_THUOC > *');
-    thuocNodes.forEach(node => {
-      if (node.children.length === 0) return;
-      const ma = getVal(node, ['MA_THUOC', 'MA_THUOC_CS']);
-      const ten = getVal(node, ['TEN_THUOC']);
-      if (!ma && !ten) return;
-
-      const rawF = {};
-      node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
-
-      listXml2.push({
-        id: '2_' + stt2, sobangXml: '2', sttXml: getVal(node, ['STT']) || stt2, idCp: getVal(node, ['ID_CP', 'ID']) || '',
-        maDv: ma, tenDv: ten, dvt: getVal(node, ['DON_VI_TINH']), ngayYl: getVal(node, ['NGAY_YL', 'NGAY_VAO']) || currentPatient.ngayVao,
-        maBs: getVal(node, ['MA_BAC_SI', 'MA_BS']), donGia: getVal(node, ['DON_GIA', 'GIA']), soLuong: getVal(node, ['SO_LUONG', 'SL']),
-        thanhTien: getVal(node, ['THANH_TIEN']), rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
-      });
-      stt2++;
-    });
-
-    // Nạp Bảng XML 3 (DVKT & VTYT)
-    listXml3 = [];
+    // XML 3 (DVKT & VTYT)
     let stt3 = 1;
-    const xml3Source = xml3Doc || doc;
-    const dvktNodes = xml3Source.querySelectorAll('CHI_TIET_DVKT, DVKT, DSACH_CHI_TIET_DVKT > *');
-    dvktNodes.forEach(node => {
-      if (node.children.length === 0) return;
-      const ma = getVal(node, ['MA_DICH_VU', 'MA_DV', 'MA_VAT_TU']);
-      const ten = getVal(node, ['TEN_DICH_VU', 'TEN_DV', 'TEN_VAT_TU']);
-      if (!ma && !ten) return;
-
-      const rawF = {};
-      node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
-
-      listXml3.push({
-        id: '3_' + stt3, sobangXml: '3', sttXml: getVal(node, ['STT']) || stt3, idCp: getVal(node, ['ID_CP', 'ID']) || '',
-        maDv: ma, tenDv: ten, maNhom: getVal(node, ['MA_NHOM']), ngayYl: getVal(node, ['NGAY_YL', 'NGAY_VAO']) || currentPatient.ngayVao,
-        maBs: getVal(node, ['MA_BAC_SI', 'MA_BS']), donGia: getVal(node, ['DON_GIA', 'GIA']), soLuong: getVal(node, ['SO_LUONG', 'SL']),
-        thanhTien: getVal(node, ['THANH_TIEN']), rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+    const xml3Source = xml3Doc || (hosoNodes.length === 0 ? doc : null);
+    if (xml3Source) {
+      xml3Source.querySelectorAll('CHI_TIET_DVKT, DVKT, DSACH_CHI_TIET_DVKT > *').forEach(node => {
+        if (node.children.length === 0) return;
+        const ma = getVal(node, ['MA_DICH_VU', 'MA_DV', 'MA_VAT_TU']);
+        const ten = getVal(node, ['TEN_DICH_VU', 'TEN_DV', 'TEN_VAT_TU']);
+        if (!ma && !ten) return;
+        const rawF = {};
+        node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
+        listXml3.push({
+          id: '3_' + stt3, sobangXml: '3', sttXml: getVal(node, ['STT']) || stt3, idCp: getVal(node, ['ID_CP', 'ID']) || '',
+          maDv: ma, tenDv: ten, maNhom: getVal(node, ['MA_NHOM']), ngayYl: getVal(node, ['NGAY_YL', 'NGAY_VAO']) || currentPatient.ngayVao,
+          maBs: getVal(node, ['MA_BAC_SI', 'MA_BS']), donGia: getVal(node, ['DON_GIA', 'DON_GIA_BH', 'DON_GIA_BV', 'GIA']),
+          soLuong: getVal(node, ['SO_LUONG', 'SL']), thanhTien: getVal(node, ['THANH_TIEN', 'THANH_TIEN_BH', 'THANH_TIEN_BV']),
+          rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+        });
+        stt3++;
       });
-      stt3++;
-    });
+    }
 
-    // Nạp Bảng XML 4 (Kết quả CLS)
-    listXml4 = [];
+    // XML 4 (CLS)
     let stt4 = 1;
-    const xml4Source = xml4Doc || doc;
-    const clsNodes = xml4Source.querySelectorAll('CHI_TIET_CLS, CLS, KET_QUA_CLS, DSACH_CHI_TIET_CLS > *');
-    clsNodes.forEach(node => {
-      if (node.children.length === 0) return;
-      const rawF = {};
-      node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
-
-      listXml4.push({
-        id: '4_' + stt4, sobangXml: '4', sttXml: getVal(node, ['STT']) || stt4, idCp: getVal(node, ['ID_CP', 'ID']) || '',
-        maDv: getVal(node, ['MA_DICH_VU', 'MA_DV']), maChiSo: getVal(node, ['MA_CHI_SO']), tenChiSo: getVal(node, ['TEN_CHI_SO', 'TEN_DICH_VU']),
-        giaTri: getVal(node, ['GIA_TRI']), triSoBt: getVal(node, ['TRI_SO_BT']), ngayKq: getVal(node, ['NGAY_KQ']) || currentPatient.ngayRa,
-        rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+    const xml4Source = xml4Doc || (hosoNodes.length === 0 ? doc : null);
+    if (xml4Source) {
+      xml4Source.querySelectorAll('CHI_TIET_CLS, CLS, KET_QUA_CLS, DSACH_CHI_TIET_CLS > *').forEach(node => {
+        if (node.children.length === 0) return;
+        const rawF = {};
+        node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
+        listXml4.push({
+          id: '4_' + stt4, sobangXml: '4', sttXml: getVal(node, ['STT']) || stt4, idCp: getVal(node, ['ID_CP', 'ID']) || '',
+          maDv: getVal(node, ['MA_DICH_VU', 'MA_DV']), maChiSo: getVal(node, ['MA_CHI_SO']), tenChiSo: getVal(node, ['TEN_CHI_SO', 'TEN_DICH_VU']),
+          giaTri: getVal(node, ['GIA_TRI']), triSoBt: getVal(node, ['TRI_SO_BT']), ngayKq: getVal(node, ['NGAY_KQ']) || currentPatient.ngayRa,
+          rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+        });
+        stt4++;
       });
-      stt4++;
-    });
+    }
 
-    // Nạp Bảng XML 5 (Diễn biến bệnh)
-    listXml5 = [];
+    // XML 5 (Diễn biến bệnh)
     let stt5 = 1;
-    const xml5Source = xml5Doc || doc;
-    const dbNodes = xml5Source.querySelectorAll('CHI_TIET_DIEN_BIEN_BENH, DIEN_BIEN_BENH, DSACH_CHI_TIET_DIEN_BIEN_BENH > *');
-    dbNodes.forEach(node => {
-      if (node.children.length === 0) return;
-      const rawF = {};
-      node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
-
-      listXml5.push({
-        id: '5_' + stt5, sobangXml: '5', sttXml: getVal(node, ['STT']) || stt5, idCp: getVal(node, ['ID_CP', 'ID']) || '',
-        ngayYl: getVal(node, ['NGAY_YL', 'NGAY_DIEN_BIEN']), dienBien: getVal(node, ['DIEN_BIEN', 'DIEN_BIEN_BENH']),
-        hoiChan: getVal(node, ['HOI_CHAN', 'Y_LENH']), maBs: getVal(node, ['MA_BAC_SI', 'MA_BS']),
-        rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+    const xml5Source = xml5Doc || (hosoNodes.length === 0 ? doc : null);
+    if (xml5Source) {
+      xml5Source.querySelectorAll('CHI_TIET_DIEN_BIEN_BENH, DIEN_BIEN_BENH, DSACH_CHI_TIET_DIEN_BIEN_BENH > *').forEach(node => {
+        if (node.children.length === 0) return;
+        const rawF = {};
+        node.querySelectorAll('*').forEach(el => { if (el.children.length === 0) rawF[el.tagName] = el.textContent.trim(); });
+        listXml5.push({
+          id: '5_' + stt5, sobangXml: '5', sttXml: getVal(node, ['STT']) || stt5, idCp: getVal(node, ['ID_CP', 'ID']) || '',
+          ngayYl: getVal(node, ['NGAY_YL', 'NGAY_DIEN_BIEN', 'THOI_DIEM_DBLS']),
+          dienBien: getVal(node, ['DIEN_BIEN', 'DIEN_BIEN_BENH', 'DIEN_BIEN_LS']),
+          hoiChan: getVal(node, ['HOI_CHAN', 'Y_LENH']), maBs: getVal(node, ['MA_BAC_SI', 'MA_BS', 'NGUOI_THUC_HIEN']),
+          rawFields: rawF, adjustments: [], trangThai: '2', lydoTuchoi: '', lydoDc: ''
+        });
+        stt5++;
       });
-      stt5++;
-    });
+    }
 
+    snapshots.push({ fileName, snap: takeSnapshot() });
+  });
+
+  return snapshots;
+}
+
+function parseXmlString(xmlText, fileName) {
+  try {
+    const snaps = parseXmlToSnapshots(xmlText, fileName);
+    if (!snaps.length) return;
+    applySnapshot(snaps[0].snap);
     finishLoading(fileName, `Đã nạp file: ${currentPatient.hoTen || currentPatient.maLk || 'Hồ sơ KCB'}`);
   } catch (err) {
     console.error(err);
@@ -2649,23 +2556,33 @@ async function processFiles(files) {
   files = files.filter(f => /\.xml$/i.test(f.name));
   if (!files.length) { alert('Vui lòng chọn file .xml'); return; }
   syncActiveToBatch();
-  let ok = 0, fail = [];
+  let okFiles = 0, addedHoso = 0, fail = [];
   for (const f of files) {
-    document.getElementById('file_status').textContent = `Đang đọc ${ok + fail.length + 1}/${files.length}: ${f.name}...`;
+    document.getElementById('file_status').textContent = `Đang đọc ${okFiles + fail.length + 1}/${files.length}: ${f.name}...`;
     try {
       const text = await readFileText(f);
-      window.__lastLoadOk = false;
-      const origAlert = window.alert; window.alert = () => {};
-      try { parseXmlString(text, f.name); } finally { window.alert = origAlert; }
-      if (!window.__lastLoadOk || !currentPatient.maLk) { fail.push(f.name); continue; }
-      batchList.push({ fileName: f.name, snap: takeSnapshot() });
-      batchActive = batchList.length - 1;
-      ok++;
+      const snaps = parseXmlToSnapshots(text, f.name);
+      if (!snaps.length) { fail.push(f.name); continue; }
+      snaps.forEach((item, idx) => {
+        const label = snaps.length > 1 ? `${f.name} (#${idx + 1})` : f.name;
+        batchList.push({ fileName: label, snap: item.snap });
+        addedHoso++;
+      });
+      okFiles++;
     } catch (err) { fail.push(f.name); }
+  }
+  if (batchList.length > 0 && batchActive < 0) {
+    batchActive = 0;
+  } else if (addedHoso > 0) {
+    batchActive = batchList.length - addedHoso;
+  }
+  if (batchActive >= 0 && batchList[batchActive]) {
+    applySnapshot(batchList[batchActive].snap);
+    finishLoading(batchList[batchActive].fileName, `Đang mở hồ sơ ${batchActive + 1}/${batchList.length}: ${currentPatient.hoTen || currentPatient.maLk}`);
   }
   renderBatchTable();
   document.getElementById('file_status').textContent =
-    `Đã nạp ${ok}/${files.length} file` + (fail.length ? ` – lỗi: ${fail.join(', ')}` : '') + ` | Tổng ${batchList.length} hồ sơ`;
+    `Đã nạp ${okFiles}/${files.length} file (+${addedHoso} hồ sơ)` + (fail.length ? ` – lỗi: ${fail.join(', ')}` : '') + ` | Tổng ${batchList.length} hồ sơ`;
   if (fail.length) alert('Không nhận diện được hồ sơ trong file:\n' + fail.join('\n'));
 }
 
