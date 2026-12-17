@@ -105,11 +105,11 @@
     }, 'his-btn-primary');
 
     addBtn('📝 Tiếp nhận', function () {
-      openMenuTarget(['tiếp nhận bệnh nhân', 'đăng ký khám', 'tiếp nhận'], null);
+      location.href = base + '?func=../ngoaitru/NGT01T001_tiepnhan_ngt';
     });
 
     addBtn('🩺 Khám bệnh', function () {
-      openMenuTarget(['khám bệnh ngoại trú', 'khám bệnh', 'phòng khám'], null);
+      location.href = base + '?func=../ngoaitru/NGT02K001_KB_MHC';
     });
 
     addBtn('🏥 DS Phòng khám', function () {
