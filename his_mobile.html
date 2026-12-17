@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNPT-HIS Mobile &amp; Tablet — Đa Nền Tảng (iPad / iPhone / Z Fold / Android)</title>
+  <script src="tailwind.min.js"></script>
+  <script>if (typeof tailwind === 'undefined') document.write('<script src="https://cdn.tailwindcss.com"><\/script>');</script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="main.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-200">← Portal</a>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-slate-900">VNPT-HIS Đa Nền Tảng (iPad / iOS / Z Fold)</h1>
+          <p class="text-xs text-slate-500">Tối ưu giao diện `bvbinhduong.vncare.vn` • Tương phản cao • Giữ menu Ký số • Phóng to thu nhỏ</p>
+        </div>
+      </div>
+      <span class="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 rounded-full shrink-0">Web + APK</span>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-6 space-y-5">
+
+    <!-- iPad / iPhone Safari -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-base font-extrabold text-slate-900">🍎 1. Dành cho iPad / iPhone (Safari — Tự động như App)</h2>
+        <span class="px-2.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">Không cần App Store trả phí</span>
+      </div>
+      <ol class="text-sm text-slate-700 space-y-2 list-decimal pl-5">
+        <li>Trên iPad/iPhone, mở App Store tải extension miễn phí <b>Userscripts</b> (hoặc <b>Stay</b>).</li>
+        <li>Vào <b>Cài đặt → Safari → Phần mở rộng (Extensions)</b> → bật <b>Userscripts</b> và cho phép chạy trên <code>bvbinhduong.vncare.vn</code>.</li>
+        <li>Bấm nút dưới đây để cài kịch bản giao diện mới (tự động cập nhật khi có bản mới):</li>
+      </ol>
+      <div class="flex flex-wrap gap-2.5 pt-1">
+        <a href="vnpt_his_mobile_admin.user.js" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition">
+          ⚡ Cài Script Giao Diện (vnpt_his_mobile_admin.user.js)
+        </a>
+        <a href="https://bvbinhduong.vncare.vn/vnpthis/" target="_blank" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300 transition">
+          🏥 Mở VNPT-HIS
+        </a>
+      </div>
+      <p class="text-xs text-slate-500">Mẹo: Mở <code>bvbinhduong.vncare.vn/vnpthis/</code> trên Safari → bấm <b>Chia sẻ → Thêm vào Màn hình chính</b> để dùng toàn màn hình như app thật.</p>
+    </section>
+
+    <!-- Bookmarklet (Zero Install) -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-base font-extrabold text-slate-900">🔖 2. Không cài gì hết: Nút Bookmarklet 1-Chạm (Mọi trình duyệt)</h2>
+        <span class="px-2.5 py-0.5 text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 rounded-full">Safari / Chrome / Edge</span>
+      </div>
+      <p class="text-sm text-slate-700">Lưu thành dấu trang (Bookmark) trên trình duyệt. Khi vào VNPT-HIS chỉ cần bấm vào dấu trang này 1 lần là giao diện tự biến thành bản tối ưu:</p>
+      <div class="flex flex-wrap gap-2.5 items-center">
+        <a id="lnkBookmarklet" href="#" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition">
+          🧩 HIS Mobile UI (Kéo lên thanh Bookmark)
+        </a>
+        <button id="btnCopyBm" type="button" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl border border-slate-300 transition">
+          📋 Sao chép mã Bookmarklet (cho iPad/Điện thoại)
+        </button>
+      </div>
+      <p id="copyMsg" class="text-xs text-emerald-700 font-semibold hidden">Đã sao chép mã Bookmarklet! Hãy tạo 1 dấu trang bất kỳ rồi sửa URL dán mã này vào.</p>
+    </section>
+
+    <!-- Android / Z Fold APK -->
+    <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-base font-extrabold text-slate-900">🤖 3. Dành cho Z Fold / Android (App APK Tự Cập Nhật)</h2>
+        <span class="px-2.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full">Auto-Update OTA</span>
+      </div>
+      <p class="text-sm text-slate-700">Cài 1 lần duy nhất lên máy Android/Z Fold, app tự mở toàn màn hình, giữ phiên đăng nhập và có nút <b>⬆️ Update</b> tự kéo bản mới từ GitHub Releases:</p>
+      <div class="flex flex-wrap gap-2.5">
+        <a href="https://github.com/kienlt90/kienlt/releases/latest/download/VNPT-HIS-Admin.apk" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition">
+          📥 Tải VNPT-HIS-Admin.apk (Bản mới nhất)
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      var bmCode = "javascript:(function(){if(window.__HIS_MOBILE_ADMIN_LOADED__)return;var s=document.createElement('script');s.src='https://kienlt90.github.io/kienlt/vnpt_his_mobile_admin.user.js?t='+Date.now();document.head.appendChild(s);})();";
+      var lnk = document.getElementById('lnkBookmarklet');
+      lnk.setAttribute('href', bmCode);
+      document.getElementById('btnCopyBm').addEventListener('click', function () {
+        navigator.clipboard.writeText(bmCode).then(function () {
+          document.getElementById('copyMsg').classList.remove('hidden');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

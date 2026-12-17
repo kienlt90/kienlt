@@ -227,13 +227,11 @@
       localStorage.setItem('his_mobile_zoom', String(z));
     });
 
-    addBtn('⬆️ Update', function () {
-      if (window.HisNative && typeof window.HisNative.checkUpdate === 'function') {
+    if (window.HisNative && typeof window.HisNative.checkUpdate === 'function') {
+      addBtn('⬆️ Update', function () {
         window.HisNative.checkUpdate();
-      } else {
-        alert('Chức năng tự cập nhật chỉ chạy trong app Android.');
-      }
-    });
+      });
+    }
 
     addBtn('🔄', function () {
       location.reload();
