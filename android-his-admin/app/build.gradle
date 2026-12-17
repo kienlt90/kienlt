@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+def runNum = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def appVerCode = 100 + runNum
+def appVerName = "1.0.${runNum}"
+
 android {
     namespace 'vn.kienlt90.hisadmin'
     compileSdk 34
@@ -10,16 +14,26 @@ android {
         applicationId "vn.kienlt90.hisadmin"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode appVerCode
+        versionName appVerName
+    }
+
+    signingConfigs {
+        consistent {
+            storeFile file('his-signing.keystore')
+            storePassword 'hisadmin123'
+            keyAlias 'hisadmin'
+            keyPassword 'hisadmin123'
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.consistent
         }
         debug {
-            applicationIdSuffix ".debug"
+            signingConfig signingConfigs.consistent
         }
     }
 

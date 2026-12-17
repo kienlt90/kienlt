@@ -3,54 +3,55 @@
   window.__HIS_MOBILE_ADMIN_LOADED__ = true;
 
   try {
-    // 1. Responsive viewport for Z Fold (outer + inner screens) & Tablets
+    // 1. Enable full pinch-to-zoom (0.5x -> 5.0x) and proper viewport on Z Fold / Tablets
     var meta = document.querySelector('meta[name="viewport"]');
     if (!meta) {
       meta = document.createElement('meta');
       meta.name = 'viewport';
       document.head.appendChild(meta);
     }
-    meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
+    meta.content = 'width=device-width, initial-scale=0.85, minimum-scale=0.4, maximum-scale=5.0, user-scalable=yes';
 
-    // 2. Clean Mobile/Foldable CSS: hide tall banner/footer, enlarge search & buttons, smooth jqGrid
+    // Restore saved zoom level if set
+    var savedZoom = parseFloat(localStorage.getItem('his_mobile_zoom') || '1');
+    if (!isNaN(savedZoom) && savedZoom >= 0.5 && savedZoom <= 2.0 && savedZoom !== 1) {
+      document.documentElement.style.zoom = String(savedZoom);
+    }
+
+    // 2. Clean CSS: preserve form alignment (no forced padding/height that breaks inline inputs!),
+    //    hide tall banner & footer, allow horizontal scroll for wide forms & jqGrid
     var style = document.createElement('style');
     style.id = 'his-mobile-admin-css';
     style.textContent = [
-      'html, body { max-width: 100vw !important; overflow-x: hidden !important; -webkit-text-size-adjust: 100%; background: #f8fafc !important; }',
-      'body { padding-bottom: 64px !important; }',
+      'html, body { -webkit-text-size-adjust: 100%; background: #f8fafc !important; }',
+      'body { padding-bottom: 62px !important; }',
       /* Hide tall VNPT-HIS header banner & footer; keep menu toggleable */
       'section.sec-all.blue-color .container.banner.vn > :not(.blue-menu) { display: none !important; }',
       'footer.sec-all.footer.site-footer, .site-footer, #footer { display: none !important; }',
       'body.his-hide-menu section.sec-all.blue-color { display: none !important; }',
-      'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 6px 8px !important; margin: 0 !important; }',
-      /* Enlarge search boxes, inputs, selects & buttons for touch */
-      '.ui-search-toolbar input, .ui-search-input input, input[type="text"], input[type="search"], select, .form-control { min-height: 36px !important; font-size: 14px !important; padding: 5px 8px !important; border-radius: 6px !important; }',
-      'button, .btn, input[type="button"], input[type="submit"] { min-height: 36px !important; font-size: 13px !important; padding: 6px 12px !important; border-radius: 6px !important; touch-action: manipulation; }',
-      /* jqGrid horizontal touch scroll & readable cells */
+      /* Let main container use full width cleanly without breaking Bootstrap grid */
+      'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 6px 8px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
+      /* Fix form box-sizing so inputs/selects never shift out of their columns */
+      '.form-control, input, select, textarea { box-sizing: border-box !important; }',
+      '.row { margin-left: 0 !important; margin-right: 0 !important; }',
+      /* jqGrid horizontal touch scroll without misaligning header/body columns */
       '.ui-jqgrid, .ui-jqgrid-view, .ui-jqgrid-bdiv, .ui-jqgrid-hdiv, .table-responsive { max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
       '.ui-jqgrid .ui-jqgrid-htable th div { font-size: 12px !important; font-weight: 700 !important; }',
-      '.ui-jqgrid tr.jqgrow td { font-size: 13px !important; padding: 7px 6px !important; }',
-      /* Compact mode: hide secondary/low-priority jqGrid columns (beyond col 6 or technical IDs) */
-      'body.his-compact-cols .ui-jqgrid-htable th:nth-child(n+7), body.his-compact-cols .ui-jqgrid-btable tr td:nth-child(n+7), body.his-compact-cols .ui-search-toolbar th:nth-child(n+7) { display: none !important; }',
+      '.ui-jqgrid tr.jqgrow td { font-size: 13px !important; }',
       /* Floating Quick Bar */
       '#his-admin-bar { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: rgba(15, 23, 42, 0.94); color: #fff; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.28); font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; max-width: 96vw; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }',
-      '#his-admin-bar button { min-height: 30px !important; padding: 4px 10px !important; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.12); color: #fff; border-radius: 999px !important; font-size: 12px !important; font-weight: 600; cursor: pointer; flex-shrink: 0; }',
+      '#his-admin-bar button { height: 30px; line-height: 1; padding: 0 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.12); color: #fff; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }',
       '#his-admin-bar button.his-btn-primary { background: #2563eb; border-color: #3b82f6; }',
-      '#his-admin-bar button.his-btn-active { background: #059669; border-color: #10b981; }',
-      '#his-admin-fab { position: fixed; bottom: 14px; right: 14px; z-index: 2147483647; width: 46px; height: 46px; border-radius: 50% !important; border: none; background: #1d4ed8; color: #fff; font-size: 20px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); display: none; align-items: center; justify-content: center; cursor: pointer; }'
+      '#his-admin-fab { position: fixed; bottom: 14px; right: 14px; z-index: 2147483647; width: 46px; height: 46px; border-radius: 50%; border: none; background: #1d4ed8; color: #fff; font-size: 20px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); display: none; align-items: center; justify-content: center; cursor: pointer; }'
     ].join('\n');
     document.head.appendChild(style);
 
-    // Default: hide top HIS menu & enable compact columns on mobile/Z Fold
+    // Default: hide top HIS menu to save vertical space
     document.body.classList.add('his-hide-menu');
-    if (window.innerWidth <= 950) {
-      document.body.classList.add('his-compact-cols');
-    }
 
     // Only show Admin Quick Bar inside manager.jsp (after login)
     if (location.pathname.indexOf('manager.jsp') === -1) return;
 
-    // 3. Scan live HIS menu links to auto-discover Khám bệnh / Tiếp nhận / Tra cứu / Phòng khám
     function findMenuLink(keywords) {
       var links = document.querySelectorAll('section.sec-all a, .block_menu a, .header_menu a, #menu a, nav a');
       for (var k = 0; k < keywords.length; k++) {
@@ -70,15 +71,12 @@
 
     function openMenuTarget(keywords, fallbackFunc) {
       var a = findMenuLink(keywords);
-      if (a) {
-        a.click();
-        return;
-      }
+      if (a) { a.click(); return; }
       if (fallbackFunc) {
         location.href = location.origin + '/vnpthis/main/manager.jsp?func=' + fallbackFunc;
       } else {
         document.body.classList.remove('his-hide-menu');
-        alert('Không tìm thấy menu tương ứng trong quyền tài khoản. Đã mở Menu HIS để bạn chọn trực tiếp.');
+        alert('Không tìm thấy menu tương ứng. Đã mở Menu HIS để bạn chọn trực tiếp.');
       }
     }
 
@@ -126,15 +124,27 @@
       location.href = base + '?func=../danhmuc/DMC02_DM_CAUHINH';
     });
 
-    var colBtn = addBtn(
-      document.body.classList.contains('his-compact-cols') ? '👁️ Đủ cột' : '👁️ Thu gọn cột',
-      function () {
-        document.body.classList.toggle('his-compact-cols');
-        var compact = document.body.classList.contains('his-compact-cols');
-        colBtn.textContent = compact ? '👁️ Đủ cột' : '👁️ Thu gọn cột';
-        colBtn.classList.toggle('his-btn-active', !compact);
+    addBtn('🔍-', function () {
+      var z = parseFloat(document.documentElement.style.zoom || '1');
+      z = Math.max(0.5, Math.round((z - 0.1) * 10) / 10);
+      document.documentElement.style.zoom = String(z);
+      localStorage.setItem('his_mobile_zoom', String(z));
+    });
+
+    addBtn('🔍+', function () {
+      var z = parseFloat(document.documentElement.style.zoom || '1');
+      z = Math.min(2.0, Math.round((z + 0.1) * 10) / 10);
+      document.documentElement.style.zoom = String(z);
+      localStorage.setItem('his_mobile_zoom', String(z));
+    });
+
+    addBtn('⬆️ Update', function () {
+      if (window.HisNative && typeof window.HisNative.checkUpdate === 'function') {
+        window.HisNative.checkUpdate();
+      } else {
+        alert('Chức năng tự cập nhật chỉ chạy trong app Android.');
       }
-    );
+    });
 
     addBtn('🔄', function () {
       location.reload();

@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build_his_apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -27,12 +30,27 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle -p android-his-admin assembleDebug --no-daemon
+      - name: Build Signed Release APK
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          gradle -p android-his-admin assembleRelease --no-daemon
+          cp android-his-admin/app/build/outputs/apk/release/app-release.apk android-his-admin/VNPT-HIS-Admin.apk
+          echo "APP_VER_CODE=$((100 + GITHUB_RUN_NUMBER))" >> $GITHUB_ENV
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: VNPT-HIS-Admin-APK
-          path: android-his-admin/app/build/outputs/apk/debug/app-debug.apk
+          path: android-his-admin/VNPT-HIS-Admin.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release (for Auto-Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: VNPT-HIS Admin v1.0.${{ github.run_number }}
+          body: |
+            VNPT-HIS Admin Mobile/Z Fold APK (Auto-built from commit ${{ github.sha }}).
+            VERSION_CODE=${{ env.APP_VER_CODE }}
+          files: android-his-admin/VNPT-HIS-Admin.apk
