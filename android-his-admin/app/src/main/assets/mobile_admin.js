@@ -22,15 +22,18 @@
         }
       }
 
-      // 2. High-Contrast, Compact & Sticky-Dropdown CSS
+      // 2. High-Contrast, Compact & Multi-Level Touch Menu CSS
       var style = doc.createElement('style');
       style.id = 'his-mobile-admin-css';
       style.textContent = [
         'html, body { -webkit-text-size-adjust: 100%; background: #f1f5f9 !important; color: #0f172a !important; }',
         isTop ? 'body { padding-bottom: 46px !important; }' : '',
+        /* Hide tall VNPT-HIS banner & footer; keep menu container visible when toggled on */
         'section.sec-all.blue-color .container.banner.vn > :not(.blue-menu) { display: none !important; }',
+        'section.sec-all.blue-color, .blue-menu, .header_menu, .block_menu { overflow: visible !important; }',
         'footer.sec-all.footer.site-footer, .site-footer, #footer { display: none !important; }',
         'body.his-hide-menu section.sec-all.blue-color { display: none !important; }',
+        /* Compact container */
         'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 4px 6px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
         '.row { margin-left: 0 !important; margin-right: 0 !important; }',
         '.panel, .box, .card { margin-bottom: 6px !important; border-color: #94a3b8 !important; }',
@@ -56,14 +59,20 @@
         '.ui-jqgrid tr.jqgrow td { font-size: 13px !important; color: #0f172a !important; border-color: #cbd5e1 !important; }',
         '.ui-jqgrid tr.jqgrow:nth-child(even) td { background: #f8fafc !important; }',
         '.ui-jqgrid tr.ui-state-highlight td { background: #dbeafe !important; color: #1e3a8a !important; font-weight: 600 !important; }',
-        /* Sticky Dropdown Keep-Open */
-        '.his-sticky-open > .dropdown-menu, .his-sticky-open > ul, .his-sticky-open > div.dropdown-menu, .his-sticky-menu-shown {',
+        /* Sticky Dropdowns (preserve native colors on blue top menu, white card on toolbar dropdowns) */
+        '.his-sticky-open > .dropdown-menu, .his-sticky-open > ul, .his-sticky-menu-shown {',
         '  display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;',
-        '  z-index: 2147483000 !important; background: #ffffff !important; border: 1.5px solid #475569 !important;',
-        '  box-shadow: 0 10px 28px rgba(0,0,0,0.28) !important;',
+        '  z-index: 2147483000 !important; max-height: 70vh !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;',
         '}',
-        '.his-sticky-open > .dropdown-menu a, .his-sticky-open > ul a, .his-sticky-menu-shown a, .his-sticky-menu-shown li {',
+        '.btn-group.his-sticky-open > .dropdown-menu, .dropdown.his-sticky-open > .dropdown-menu {',
+        '  background: #ffffff !important; border: 1.5px solid #475569 !important; box-shadow: 0 10px 28px rgba(0,0,0,0.28) !important;',
+        '}',
+        '.btn-group.his-sticky-open > .dropdown-menu a, .dropdown.his-sticky-open > .dropdown-menu a {',
         '  color: #0f172a !important; font-weight: 600 !important; padding: 9px 14px !important; font-size: 13px !important; line-height: 1.3 !important;',
+        '}',
+        /* Keep nested level-3+ submenus in top HIS bar inside viewport instead of flying off-screen left/right */
+        'section.sec-all.blue-color li.his-sticky-open > ul li.his-sticky-open > ul {',
+        '  position: static !important; width: 100% !important; margin: 2px 0 4px 10px !important; box-shadow: none !important; border-left: 2px solid rgba(255,255,255,0.45) !important;',
         '}',
         /* Slim Floating Quick Bar */
         '#his-admin-bar { position: fixed; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; max-width: 97vw; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }',
@@ -73,38 +82,38 @@
       ].join('\n');
       if (doc.head) doc.head.appendChild(style);
 
-      // 3. Touch-Safe Sticky Dropdown Controller (fixes In ấn / Ký số / BA NGT / Thuốc / Khác auto-closing on touch)
+      // 3. Touch-Safe Multi-Level Sticky Dropdown Controller
       var allowProgrammaticClose = false;
-      var lastStickyOpenedAt = 0;
+      var lastOpenedContainer = null;
+      var lastOpenedAt = 0;
 
       function findDropdownContainer(el) {
         if (!el || !el.closest) return null;
         var trigger = el.closest('[data-toggle="dropdown"], .dropdown-toggle');
         if (!trigger) {
-          var btn = el.closest('button, a, span.btn, div.btn');
-          if (btn) {
-            var p = btn.parentElement;
-            if (p && (p.classList.contains('dropdown') || p.classList.contains('btn-group') || p.querySelector(':scope > .dropdown-menu, :scope > ul'))) {
-              trigger = btn;
-            }
+          var candidate = el.closest('li > a, li > button, .btn-group > button, .btn-group > a, .dropdown > button, .dropdown > a');
+          if (candidate && candidate.parentElement && candidate.parentElement.querySelector(':scope > ul, :scope > .dropdown-menu')) {
+            trigger = candidate;
           }
         }
         if (!trigger) return null;
         var container = trigger.closest('.dropdown, .btn-group, li') || trigger.parentElement;
-        if (container && container.querySelector('.dropdown-menu, ul')) {
+        if (container && container.querySelector(':scope > .dropdown-menu, :scope > ul')) {
           return { trigger: trigger, container: container };
         }
         return null;
       }
 
-      function closeAllStickyDropdowns(exceptContainer) {
+      // Close opened menus EXCEPT keepContainer and ALL of its ancestors!
+      function closeStickyExcept(keepContainer) {
         allowProgrammaticClose = true;
         try {
           var opened = doc.querySelectorAll('.his-sticky-open, .dropdown.open, .btn-group.open');
           for (var i = 0; i < opened.length; i++) {
-            if (exceptContainer && opened[i] === exceptContainer) continue;
-            opened[i].classList.remove('his-sticky-open', 'open');
-            var menus = opened[i].querySelectorAll('.his-sticky-menu-shown');
+            var el = opened[i];
+            if (keepContainer && (el === keepContainer || el.contains(keepContainer))) continue;
+            el.classList.remove('his-sticky-open', 'open');
+            var menus = el.querySelectorAll(':scope > .his-sticky-menu-shown');
             for (var j = 0; j < menus.length; j++) {
               menus[j].classList.remove('his-sticky-menu-shown');
             }
@@ -114,7 +123,6 @@
         }
       }
 
-      // Hook Bootstrap 3 hide.bs.dropdown if jQuery is present so Bootstrap can't auto-close a sticky menu
       if (win.jQuery) {
         try {
           win.jQuery(doc).on('hide.bs.dropdown', function (e) {
@@ -127,14 +135,15 @@
       }
 
       function openStickyDropdown(container) {
-        closeAllStickyDropdowns(container);
+        closeStickyExcept(container);
         container.classList.add('his-sticky-open', 'open');
-        var menu = container.querySelector(':scope > .dropdown-menu, :scope > ul, .dropdown-menu');
+        var menu = container.querySelector(':scope > .dropdown-menu, :scope > ul');
         if (menu) menu.classList.add('his-sticky-menu-shown');
-        lastStickyOpenedAt = Date.now();
+        lastOpenedContainer = container;
+        lastOpenedAt = Date.now();
       }
 
-      // Handle touchstart + click with debounce so touchstart->mouseover->click never double-toggles closed!
+      // On touchstart: open sticky dropdown WITHOUT blocking native click/jQuery handlers
       doc.addEventListener('touchstart', function (e) {
         var target = e.target;
         if (!target || !target.closest) return;
@@ -142,54 +151,49 @@
 
         var info = findDropdownContainer(target);
         if (info) {
-          var wasOpen = info.container.classList.contains('his-sticky-open');
-          if (!wasOpen) {
+          if (!info.container.classList.contains('his-sticky-open')) {
             openStickyDropdown(info.container);
           }
           return;
         }
 
         if (!target.closest('.his-sticky-open')) {
-          closeAllStickyDropdowns(null);
+          closeStickyExcept(null);
         }
       }, true);
 
+      // On click: let HIS/Bootstrap handlers run normally, then enforce sticky open (or toggle closed if intentionally tapped again)
       doc.addEventListener('click', function (e) {
         var target = e.target;
         if (!target || !target.closest) return;
         if (target.closest('#his-admin-bar, #his-admin-fab')) return;
 
-        // If user clicked a menu item inside an open dropdown, let the item action run, then close
-        if (target.closest('.his-sticky-open .dropdown-menu a, .his-sticky-open .dropdown-menu button, .his-sticky-open .dropdown-menu li, .his-sticky-open ul a, .his-sticky-open ul li')) {
-          setTimeout(function () { closeAllStickyDropdowns(null); }, 180);
+        var info = findDropdownContainer(target);
+        if (info) {
+          var justOpened = (lastOpenedContainer === info.container && (Date.now() - lastOpenedAt) < 550);
+          if (justOpened || !info.container.classList.contains('his-sticky-open')) {
+            // Re-apply after HIS/Bootstrap click handlers finish so they cannot immediately close it
+            setTimeout(function () { openStickyDropdown(info.container); }, 0);
+            setTimeout(function () { openStickyDropdown(info.container); }, 80);
+          } else {
+            // User intentionally tapped an already-open trigger again -> close it
+            setTimeout(function () { closeStickyExcept(info.container.parentElement ? info.container.parentElement.closest('.his-sticky-open') : null); }, 0);
+          }
           return;
         }
 
-        var info = findDropdownContainer(target);
-        if (info) {
-          var wasOpen = info.container.classList.contains('his-sticky-open');
-          // Ignore click if touchstart just opened this menu < 450ms ago
-          if (wasOpen && (Date.now() - lastStickyOpenedAt) < 450) {
-            e.preventDefault();
-            e.stopPropagation();
-            return;
-          }
-          if (wasOpen) {
-            closeAllStickyDropdowns(null);
-          } else {
-            openStickyDropdown(info.container);
-          }
-          e.preventDefault();
-          e.stopPropagation();
+        // Leaf menu item clicked (no child submenu) -> close menus after its action fires
+        if (target.closest('.his-sticky-open .dropdown-menu a, .his-sticky-open .dropdown-menu button, .his-sticky-open ul a, .his-sticky-open ul button')) {
+          setTimeout(function () { closeStickyExcept(null); }, 200);
           return;
         }
 
         if (!target.closest('.his-sticky-open')) {
-          closeAllStickyDropdowns(null);
+          closeStickyExcept(null);
         }
       }, true);
 
-      // Block hover-out / focus-out from closing sticky dropdowns
+      // Block hover-out / blur from closing sticky dropdowns
       ['mouseout', 'mouseleave', 'blur', 'focusout'].forEach(function (evName) {
         doc.addEventListener(evName, function (e) {
           if (e.target && e.target.closest && e.target.closest('.his-sticky-open')) {
@@ -198,7 +202,7 @@
         }, true);
       });
 
-      // Also attach to any same-origin iframes (dynamic or existing)
+      // Attach to any same-origin iframes
       function attachToIframes() {
         var frames = doc.querySelectorAll('iframe');
         for (var i = 0; i < frames.length; i++) {
@@ -231,7 +235,6 @@
       // Default: hide top HIS menu to save vertical space
       doc.body.classList.add('his-hide-menu');
 
-      // Only show Admin Quick Bar inside manager.jsp (after login)
       if (win.location.pathname.indexOf('manager.jsp') === -1) return;
 
       function findMenuLink(keywords) {
