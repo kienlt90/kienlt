@@ -99,7 +99,8 @@
         '  box-shadow: 0 12px 30px rgba(15,23,42,0.45) !important;',
         '}',
         'section.sec-all.blue-color li.his-sticky-open > ul li, .block_menu li.his-sticky-open > ul li {',
-        '  background: transparent !important; width: 100% !important; float: none !important; display: block !important;',
+        '  background: transparent !important; width: 100% !important; height: auto !important; min-height: 0 !important;',
+        '  max-height: none !important; float: none !important; display: block !important; overflow: visible !important;',
         '  border-bottom: 1px solid rgba(255,255,255,0.12) !important;',
         '}',
         'section.sec-all.blue-color li.his-sticky-open > ul li > a, .block_menu li.his-sticky-open > ul li > a {',
@@ -233,12 +234,15 @@
               menu.style.setProperty('z-index', '2147483500', 'important');
             } else {
               // Level 3+: inline accordion inside level 2 so it never overlaps sibling items
+              container.style.setProperty('height', 'auto', 'important');
+              container.style.setProperty('max-height', 'none', 'important');
               menu.style.setProperty('position', 'static', 'important');
               menu.style.setProperty('top', 'auto', 'important');
               menu.style.setProperty('left', 'auto', 'important');
               menu.style.setProperty('right', 'auto', 'important');
               menu.style.setProperty('float', 'none', 'important');
               menu.style.setProperty('width', '100%', 'important');
+              menu.style.setProperty('height', 'auto', 'important');
               menu.style.setProperty('background', '#172554', 'important');
               menu.style.setProperty('padding', '4px 0 4px 12px', 'important');
               menu.style.setProperty('margin', '2px 0 4px 0', 'important');
@@ -316,6 +320,54 @@
         }, true);
       });
 
+      // Hook URL.createObjectURL + window.open for VNPT-HIS DirectReport PDFs (which use XHR blob -> window.open(blob:...))
+      if (win.HisNative && typeof win.HisNative.saveBase64Pdf === 'function' && !win.__hisBlobHooked) {
+        win.__hisBlobHooked = true;
+        win.__hisBlobMap = win.__hisBlobMap || {};
+
+        function sendBlobToNativePdf(blobObj) {
+          try {
+            var fr = new win.FileReader();
+            fr.onloadend = function () {
+              if (fr.result) {
+                win.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf');
+              }
+            };
+            fr.readAsDataURL(blobObj);
+          } catch (err) {}
+        }
+
+        if (win.URL && typeof win.URL.createObjectURL === 'function') {
+          var origCreateObjectURL = win.URL.createObjectURL.bind(win.URL);
+          win.URL.createObjectURL = function (obj) {
+            var blobUrl = origCreateObjectURL(obj);
+            try {
+              if (obj && (obj.type === 'application/pdf' || (obj.size && obj.size > 512))) {
+                win.__hisBlobMap[blobUrl] = obj;
+              }
+            } catch (err) {}
+            return blobUrl;
+          };
+        }
+
+        var origWinOpen = win.open;
+        win.open = function (url) {
+          try {
+            if (url && String(url).indexOf('blob:') === 0) {
+              var cleanUrl = String(url).split('#')[0];
+              var cachedBlob = win.__hisBlobMap[cleanUrl];
+              if (cachedBlob) {
+                sendBlobToNativePdf(cachedBlob);
+              } else {
+                win.fetch(cleanUrl).then(function (r) { return r.blob(); }).then(sendBlobToNativePdf).catch(function () {});
+              }
+              return { focus: function () {}, close: function () {}, print: function () {}, closed: false };
+            }
+          } catch (err) {}
+          return origWinOpen.apply(win, arguments);
+        };
+      }
+
       // Detect inline <embed>, <object>, or <iframe> PDFs (Android WebView leaves them blank white!) and open in native PDF viewer
       function scanAndOpenEmbeddedPdf() {
         if (!win.HisNative) return;
@@ -327,15 +379,24 @@
           if (!src) continue;
           el.__hisPdfHandled = true;
           if (src.indexOf('blob:') === 0 || src.indexOf('data:') === 0) {
-            (function (u) {
-              fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
-                var fr = new FileReader();
-                fr.onloadend = function () {
-                  if (win.HisNative.saveBase64Pdf) win.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf');
-                };
+            var cleanSrc = src.split('#')[0];
+            if (win.__hisBlobMap && win.__hisBlobMap[cleanSrc] && win.HisNative.saveBase64Pdf) {
+              (function (b) {
+                var fr = new win.FileReader();
+                fr.onloadend = function () { win.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf'); };
                 fr.readAsDataURL(b);
-              }).catch(function () {});
-            })(src);
+              })(win.__hisBlobMap[cleanSrc]);
+            } else {
+              (function (u) {
+                win.fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
+                  var fr = new win.FileReader();
+                  fr.onloadend = function () {
+                    if (win.HisNative.saveBase64Pdf) win.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf');
+                  };
+                  fr.readAsDataURL(b);
+                }).catch(function () {});
+              })(cleanSrc);
+            }
           } else if (win.HisNative.downloadAndOpenPdf) {
             try {
               var absUrl = new URL(src, win.location.href).href;
