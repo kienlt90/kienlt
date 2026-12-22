@@ -78,9 +78,16 @@
         '  display: flex !important; align-items: center !important; min-height: 42px !important; width: 100% !important;',
         '  color: #0f172a !important; font-weight: 700 !important; padding: 10px 14px !important; font-size: 14px !important; line-height: 1.3 !important; white-space: normal !important;',
         '}',
-        /* Keep nested level-3+ submenus in top HIS bar inside viewport instead of flying off-screen left/right */
-        'section.sec-all.blue-color li.his-sticky-open > ul li.his-sticky-open > ul {',
-        '  position: static !important; width: 100% !important; margin: 2px 0 4px 10px !important; box-shadow: none !important; border-left: 2px solid rgba(255,255,255,0.45) !important;',
+        /* Keep nested level-3+ submenus in top HIS bar as clean indented accordion (never overlap level-2!) */
+        'section.sec-all.blue-color .blue-menu ul ul ul, section.sec-all.blue-color ul ul ul, .block_menu ul ul ul {',
+        '  position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important;',
+        '  float: none !important; width: 100% !important; min-width: 0 !important;',
+        '  margin: 2px 0 6px 0 !important; padding: 4px 0 4px 12px !important;',
+        '  box-shadow: none !important; border-left: 3px solid #93c5fd !important;',
+        '  background: #1e3a8a !important; max-height: none !important; overflow: visible !important;',
+        '}',
+        'section.sec-all.blue-color ul ul ul li a, .block_menu ul ul ul li a {',
+        '  color: #f8fafc !important; font-size: 13px !important; padding: 7px 10px !important;',
         '}',
         /* Slim Floating Quick Bar */
         '#his-admin-bar { position: fixed; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; max-width: 97vw; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }',
