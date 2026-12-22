@@ -3,6 +3,7 @@ package vn.kienlt90.hisadmin;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -10,10 +11,19 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Message;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -22,6 +32,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -45,6 +58,7 @@ public class MainActivity extends Activity {
     private String injectedJs = "";
     private long pendingApkDownloadId = -1L;
     private BroadcastReceiver downloadReceiver;
+    private Dialog activePopupDialog;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -55,12 +69,27 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         setContentView(webView);
+        configureWebView(webView, true);
 
+        registerApkDownloadReceiver();
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(HIS_URL);
+        }
+
+        // Auto-check for APK updates on startup
+        checkForAppUpdate(false);
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureWebView(final WebView wv, final boolean isMain) {
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
-        cookieManager.setAcceptThirdPartyCookies(webView, true);
+        cookieManager.setAcceptThirdPartyCookies(wv, true);
 
-        WebSettings settings = webView.getSettings();
+        WebSettings settings = wv.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -69,11 +98,28 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
-        webView.addJavascriptInterface(new JsBridge(), "HisNative");
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient() {
+        wv.addJavascriptInterface(new JsBridge(wv), "HisNative");
+
+        wv.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                openPopupWindow(resultMsg);
+                return true;
+            }
+
+            @Override
+            public void onCloseWindow(WebView window) {
+                if (!isMain && activePopupDialog != null && activePopupDialog.isShowing()) {
+                    activePopupDialog.dismiss();
+                }
+            }
+        });
+
+        wv.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -84,7 +130,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.setDownloadListener(new DownloadListener() {
+        wv.setDownloadListener(new DownloadListener() {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
                 try {
@@ -108,20 +154,112 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
 
-        registerApkDownloadReceiver();
+    private void openPopupWindow(Message resultMsg) {
+        try {
+            if (activePopupDialog != null && activePopupDialog.isShowing()) {
+                activePopupDialog.dismiss();
+            }
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(HIS_URL);
+            final Dialog dialog = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setBackgroundColor(Color.WHITE);
+
+            // Top bar for popup: Close | Title | Print PDF
+            LinearLayout topBar = new LinearLayout(this);
+            topBar.setOrientation(LinearLayout.HORIZONTAL);
+            topBar.setBackgroundColor(Color.parseColor("#0f172a"));
+            topBar.setPadding(16, 12, 16, 12);
+            topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+            Button btnClose = new Button(this);
+            btnClose.setText("← Đóng");
+            btnClose.setTextColor(Color.WHITE);
+            btnClose.setBackgroundColor(Color.parseColor("#334155"));
+            btnClose.setPadding(24, 8, 24, 8);
+
+            TextView title = new TextView(this);
+            title.setText("Cửa sổ HIS / In phiếu");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(14f);
+            title.setPadding(24, 0, 16, 0);
+            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            title.setLayoutParams(titleLp);
+
+            Button btnPrint = new Button(this);
+            btnPrint.setText("🖨️ In / PDF");
+            btnPrint.setTextColor(Color.WHITE);
+            btnPrint.setBackgroundColor(Color.parseColor("#1d4ed8"));
+            btnPrint.setPadding(24, 8, 24, 8);
+
+            topBar.addView(btnClose);
+            topBar.addView(title);
+            topBar.addView(btnPrint);
+
+            final WebView popupWebView = new WebView(this);
+            configureWebView(popupWebView, false);
+            LinearLayout.LayoutParams wvLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            popupWebView.setLayoutParams(wvLp);
+
+            btnClose.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                }
+            });
+
+            btnPrint.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    printWebView(popupWebView, "VNPT_HIS_Phieu");
+                }
+            });
+
+            dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                @Override
+                public void onDismiss(DialogInterface d) {
+                    try { popupWebView.destroy(); } catch (Exception ignored) {}
+                    if (activePopupDialog == dialog) activePopupDialog = null;
+                }
+            });
+
+            root.addView(topBar);
+            root.addView(popupWebView);
+            dialog.setContentView(root);
+            dialog.show();
+            activePopupDialog = dialog;
+
+            WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+            transport.setWebView(popupWebView);
+            resultMsg.sendToTarget();
+        } catch (Exception e) {
+            Toast.makeText(this, "Không mở được popup: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
 
-        // Auto-check for APK updates on startup
-        checkForAppUpdate(false);
+    private void printWebView(WebView targetWv, String jobName) {
+        try {
+            PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+            if (printManager == null) return;
+            PrintDocumentAdapter adapter = targetWv.createPrintDocumentAdapter(jobName);
+            printManager.print(jobName, adapter, new PrintAttributes.Builder().build());
+        } catch (Exception e) {
+            Toast.makeText(this, "Lỗi in trang: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 
     public class JsBridge {
+        private final WebView targetWv;
+
+        JsBridge(WebView wv) {
+            this.targetWv = wv;
+        }
+
         @JavascriptInterface
         public void checkUpdate() {
             runOnUiThread(new Runnable() {
@@ -131,6 +269,16 @@ public class MainActivity extends Activity {
                 }
             });
             checkForAppUpdate(true);
+        }
+
+        @JavascriptInterface
+        public void printPage() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    printWebView(targetWv, "VNPT_HIS_Print");
+                }
+            });
         }
     }
 
@@ -285,7 +433,7 @@ public class MainActivity extends Activity {
             installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(installIntent);
         } catch (Exception e) {
-            Toast.makeText(this, "Mở trình cài đặt thất bại (hãy vào Thư mục Tải xuống để bấm cài): " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Mở trình cài đặt thất bại: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -308,7 +456,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
+        if (activePopupDialog != null && activePopupDialog.isShowing()) {
+            activePopupDialog.dismiss();
+        } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
