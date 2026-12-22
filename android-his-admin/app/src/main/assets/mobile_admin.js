@@ -194,15 +194,63 @@
       function openStickyDropdown(container) {
         closeStickyExcept(container);
         container.classList.add('his-sticky-open', 'open');
+
+        // Enforce single-row horizontal scroll on top HIS menu bar via inline !important (beats any #cssmenu specificity)
+        var topSection = container.closest('section.sec-all.blue-color, .blue-menu, .header_menu, .block_menu');
+        if (topSection) {
+          var topUl = container.parentElement;
+          if (topUl && topUl.tagName === 'UL' && !topUl.parentElement.closest('li')) {
+            topUl.style.setProperty('display', 'flex', 'important');
+            topUl.style.setProperty('flex-wrap', 'nowrap', 'important');
+            topUl.style.setProperty('overflow-x', 'auto', 'important');
+            topUl.style.setProperty('overflow-y', 'hidden', 'important');
+            topUl.style.setProperty('white-space', 'nowrap', 'important');
+            topUl.style.setProperty('-webkit-overflow-scrolling', 'touch', 'important');
+            for (var k = 0; k < topUl.children.length; k++) {
+              topUl.children[k].style.setProperty('flex-shrink', '0', 'important');
+              topUl.children[k].style.setProperty('float', 'none', 'important');
+            }
+          }
+        }
+
         var menu = container.querySelector(':scope > .dropdown-menu, :scope > ul');
         if (menu) {
           menu.classList.add('his-sticky-menu-shown');
-          // Position level-2 top HIS menu below trigger with fixed coordinates so single-row overflow-x:auto never clips it
-          if (container.closest('section.sec-all.blue-color') && !container.parentElement.closest('li')) {
-            var rect = container.getBoundingClientRect();
-            menu.style.top = Math.max(40, Math.round(rect.bottom + 2)) + 'px';
-            menu.style.left = Math.max(6, Math.min(Math.round(rect.left), win.innerWidth - 290)) + 'px';
-            menu.style.right = 'auto';
+          if (topSection) {
+            var isLevel2 = !container.parentElement.closest('li');
+            if (isLevel2) {
+              var rect = container.getBoundingClientRect();
+              menu.style.setProperty('position', 'fixed', 'important');
+              menu.style.setProperty('top', Math.max(40, Math.round(rect.bottom + 2)) + 'px', 'important');
+              menu.style.setProperty('left', Math.max(6, Math.min(Math.round(rect.left), win.innerWidth - 290)) + 'px', 'important');
+              menu.style.setProperty('right', 'auto', 'important');
+              menu.style.setProperty('width', '280px', 'important');
+              menu.style.setProperty('max-width', '90vw', 'important');
+              menu.style.setProperty('max-height', '70vh', 'important');
+              menu.style.setProperty('overflow-y', 'auto', 'important');
+              menu.style.setProperty('background', '#1d4ed8', 'important');
+              menu.style.setProperty('border', '1.5px solid #93c5fd', 'important');
+              menu.style.setProperty('z-index', '2147483500', 'important');
+            } else {
+              // Level 3+: inline accordion inside level 2 so it never overlaps sibling items
+              menu.style.setProperty('position', 'static', 'important');
+              menu.style.setProperty('top', 'auto', 'important');
+              menu.style.setProperty('left', 'auto', 'important');
+              menu.style.setProperty('right', 'auto', 'important');
+              menu.style.setProperty('float', 'none', 'important');
+              menu.style.setProperty('width', '100%', 'important');
+              menu.style.setProperty('background', '#172554', 'important');
+              menu.style.setProperty('padding', '4px 0 4px 12px', 'important');
+              menu.style.setProperty('margin', '2px 0 4px 0', 'important');
+              menu.style.setProperty('border-left', '3px solid #93c5fd', 'important');
+              menu.style.setProperty('box-shadow', 'none', 'important');
+              menu.style.setProperty('max-height', 'none', 'important');
+            }
+            var links = menu.querySelectorAll('li > a');
+            for (var m = 0; m < links.length; m++) {
+              links[m].style.setProperty('color', '#ffffff', 'important');
+              links[m].style.setProperty('background', 'transparent', 'important');
+            }
           }
         }
         lastOpenedContainer = container;

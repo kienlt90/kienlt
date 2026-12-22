@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -20,6 +21,7 @@ import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -42,9 +44,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -321,20 +325,7 @@ public class MainActivity extends Activity {
                 if (dataUrl == null || !dataUrl.contains(",")) return;
                 String base64 = dataUrl.substring(dataUrl.indexOf(",") + 1);
                 byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-                File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                if (!dlDir.exists()) dlDir.mkdirs();
-                File outFile = new File(dlDir, fileName);
-                try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                    fos.write(bytes);
-                }
-                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                if (dm != null) {
-                    final long id = dm.addCompletedDownload(fileName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), bytes.length, true);
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() { openDownloadedPdf(id); }
-                    });
-                }
+                savePdfBytesAndOpen(bytes, fileName);
             } catch (Exception e) {
                 showToastOnUi("Không mở được PDF: " + e.getMessage());
             }
@@ -343,6 +334,55 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void downloadAndOpenPdf(final String pdfUrl) {
             downloadPdfWithCookies(pdfUrl, "VNPT_HIS_Phieu_" + System.currentTimeMillis() + ".pdf");
+        }
+    }
+
+    private void savePdfBytesAndOpen(byte[] bytes, String fileName) throws Exception {
+        String safeName = (fileName != null && fileName.toLowerCase().endsWith(".pdf")) ? fileName : ((fileName != null ? fileName : "VNPT_HIS") + ".pdf");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+            values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+            values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            final Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new Exception("MediaStore insert failed");
+            try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                if (os != null) os.write(bytes);
+            }
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { openPdfUri(uri); }
+            });
+        } else {
+            File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (!dlDir.exists()) dlDir.mkdirs();
+            File outFile = new File(dlDir, safeName);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(bytes);
+            }
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm != null) {
+                final long id = dm.addCompletedDownload(safeName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), bytes.length, true);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() { openDownloadedPdf(id); }
+                });
+            }
+        }
+    }
+
+    private void openPdfUri(Uri pdfUri) {
+        try {
+            if (activePopupDialog != null && activePopupDialog.isShowing()) {
+                activePopupDialog.dismiss();
+            }
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(pdfUri, "application/pdf");
+            viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(viewIntent);
+        } catch (Exception e) {
+            showToastOnUi("Đã lưu PDF vào Downloads (hãy mở bằng app đọc PDF).");
         }
     }
 
@@ -367,28 +407,15 @@ public class MainActivity extends Activity {
                         showToastOnUi("Lỗi tải PDF (HTTP " + code + ")");
                         return;
                     }
-                    File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    if (!dlDir.exists()) dlDir.mkdirs();
-                    String safeName = fileName.toLowerCase().endsWith(".pdf") ? fileName : (fileName + ".pdf");
-                    File outFile = new File(dlDir, safeName);
-                    long total = 0;
-                    try (InputStream is = conn.getInputStream();
-                         FileOutputStream fos = new FileOutputStream(outFile)) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    try (InputStream is = conn.getInputStream()) {
                         byte[] buf = new byte[8192];
                         int n;
                         while ((n = is.read(buf)) != -1) {
-                            fos.write(buf, 0, n);
-                            total += n;
+                            baos.write(buf, 0, n);
                         }
                     }
-                    DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                    if (dm != null) {
-                        final long id = dm.addCompletedDownload(safeName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), total, true);
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() { openDownloadedPdf(id); }
-                        });
-                    }
+                    savePdfBytesAndOpen(baos.toByteArray(), fileName);
                 } catch (Exception e) {
                     showToastOnUi("Lỗi mở PDF: " + e.getMessage());
                 } finally {
