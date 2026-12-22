@@ -20,6 +20,7 @@ import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,6 +42,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -57,6 +60,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private String injectedJs = "";
     private long pendingApkDownloadId = -1L;
+    private long pendingPdfDownloadId = -1L;
     private BroadcastReceiver downloadReceiver;
     private Dialog activePopupDialog;
 
@@ -134,6 +138,12 @@ public class MainActivity extends Activity {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
                 try {
+                    if (url != null && (url.startsWith("blob:") || url.startsWith("data:"))) {
+                        String safeUrl = url.replace("'", "\\'");
+                        String js = "(function(){fetch('" + safeUrl + "').then(r=>r.blob()).then(b=>{var fr=new FileReader();fr.onloadend=function(){if(window.HisNative)window.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf');};fr.readAsDataURL(b);});})();";
+                        wv.evaluateJavascript(js, null);
+                        return;
+                    }
                     DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                     request.setMimeType(mimetype);
                     String cookies = CookieManager.getInstance().getCookie(url);
@@ -146,8 +156,13 @@ public class MainActivity extends Activity {
                     request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     if (dm != null) {
-                        dm.enqueue(request);
-                        Toast.makeText(MainActivity.this, "Đang tải: " + fileName, Toast.LENGTH_SHORT).show();
+                        long dlId = dm.enqueue(request);
+                        if ((mimetype != null && mimetype.toLowerCase().contains("pdf")) || fileName.toLowerCase().endsWith(".pdf")) {
+                            pendingPdfDownloadId = dlId;
+                            Toast.makeText(MainActivity.this, "Đang tải PDF để mở: " + fileName, Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(MainActivity.this, "Đang tải: " + fileName, Toast.LENGTH_SHORT).show();
+                        }
                     }
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Không thể tải file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -280,6 +295,28 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void saveBase64Pdf(final String dataUrl, final String fileName) {
+            try {
+                if (dataUrl == null || !dataUrl.contains(",")) return;
+                String base64 = dataUrl.substring(dataUrl.indexOf(",") + 1);
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dlDir.exists()) dlDir.mkdirs();
+                File outFile = new File(dlDir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm != null) {
+                    long id = dm.addCompletedDownload(fileName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), bytes.length, true);
+                    openDownloadedPdf(id);
+                }
+            } catch (Exception e) {
+                showToastOnUi("Không mở được PDF: " + e.getMessage());
+            }
+        }
     }
 
     private int getCurrentVersionCode() {
@@ -407,6 +444,9 @@ public class MainActivity extends Activity {
                 if (id != -1L && id == pendingApkDownloadId) {
                     pendingApkDownloadId = -1L;
                     installDownloadedApk(id);
+                } else if (id != -1L && id == pendingPdfDownloadId) {
+                    pendingPdfDownloadId = -1L;
+                    openDownloadedPdf(id);
                 }
             }
         };
@@ -415,6 +455,28 @@ public class MainActivity extends Activity {
             registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(downloadReceiver, filter);
+        }
+    }
+
+    private void openDownloadedPdf(long downloadId) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm == null) return;
+            Uri pdfUri = dm.getUriForDownloadedFile(downloadId);
+            if (pdfUri == null) {
+                showToastOnUi("Đã lưu PDF vào thư mục Tải xuống (Downloads).");
+                return;
+            }
+            if (activePopupDialog != null && activePopupDialog.isShowing()) {
+                activePopupDialog.dismiss();
+            }
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+            viewIntent.setDataAndType(pdfUri, "application/pdf");
+            viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(viewIntent);
+        } catch (Exception e) {
+            showToastOnUi("Đã tải PDF vào Downloads (hãy mở bằng app đọc PDF).");
         }
     }
 

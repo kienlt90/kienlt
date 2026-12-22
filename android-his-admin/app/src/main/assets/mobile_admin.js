@@ -33,12 +33,17 @@
         'section.sec-all.blue-color, .blue-menu, .header_menu, .block_menu { overflow: visible !important; }',
         'footer.sec-all.footer.site-footer, .site-footer, #footer { display: none !important; }',
         'body.his-hide-menu section.sec-all.blue-color { display: none !important; }',
-        /* Compact container */
-        'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 4px 6px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
+        /* Compact container & remove wasted gaps/whitespace */
+        'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 3px 4px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
         '.row { margin-left: 0 !important; margin-right: 0 !important; }',
-        '.panel, .box, .card { margin-bottom: 6px !important; border-color: #94a3b8 !important; }',
-        '.panel-body, .box-body { padding: 6px !important; }',
-        '.form-group { margin-bottom: 4px !important; }',
+        '[class*="col-"] { padding-left: 3px !important; padding-right: 3px !important; }',
+        '.panel, .box, .card { margin-bottom: 4px !important; border-color: #94a3b8 !important; }',
+        '.panel-body, .box-body { padding: 4px !important; }',
+        '.form-group { margin-bottom: 3px !important; }',
+        '.btn-toolbar, .btn-group { margin-bottom: 3px !important; }',
+        '.btn-toolbar .btn, .toolbar .btn { padding: 4px 8px !important; font-size: 12px !important; }',
+        /* Compact jqGrid empty height so it does not leave a huge white void */
+        '.ui-jqgrid .ui-jqgrid-bdiv { height: auto !important; min-height: 110px !important; max-height: 50vh !important; }',
         'label, .control-label, th, td, span, p { color: #0f172a; }',
         '.form-control, input[type="text"], input[type="search"], input[type="number"], input[type="password"], select, textarea {',
         '  box-sizing: border-box !important; background-color: #ffffff !important; color: #0f172a !important;',
@@ -59,12 +64,26 @@
         '.ui-jqgrid tr.jqgrow td { font-size: 13px !important; color: #0f172a !important; border-color: #cbd5e1 !important; }',
         '.ui-jqgrid tr.jqgrow:nth-child(even) td { background: #f8fafc !important; }',
         '.ui-jqgrid tr.ui-state-highlight td { background: #dbeafe !important; color: #1e3a8a !important; font-weight: 600 !important; }',
-        /* Sticky Dropdowns (preserve native colors on blue top menu; centered touch-sheet for In ấn / Ký số / Toolbar dropdowns) */
+        /* Sticky Dropdowns: solid blue background + crisp white text for top HIS menu; centered touch-sheet for toolbar dropdowns */
         '.btn-toolbar, .btn-group, .dropdown, .panel-heading, .box-header { overflow: visible !important; }',
         '.his-sticky-open > .dropdown-menu, .his-sticky-open > ul, .his-sticky-menu-shown {',
         '  display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;',
         '  z-index: 2147483000 !important; max-height: 70vh !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;',
         '}',
+        'section.sec-all.blue-color li.his-sticky-open > ul, .block_menu li.his-sticky-open > ul {',
+        '  background: #1d4ed8 !important; border: 1.5px solid #93c5fd !important; border-radius: 8px !important;',
+        '  width: 280px !important; max-width: 90vw !important; padding: 4px 0 !important;',
+        '  box-shadow: 0 12px 30px rgba(15,23,42,0.45) !important;',
+        '}',
+        'section.sec-all.blue-color li.his-sticky-open > ul li, .block_menu li.his-sticky-open > ul li {',
+        '  background: transparent !important; width: 100% !important; float: none !important; display: block !important;',
+        '  border-bottom: 1px solid rgba(255,255,255,0.12) !important;',
+        '}',
+        'section.sec-all.blue-color li.his-sticky-open > ul li > a, .block_menu li.his-sticky-open > ul li > a {',
+        '  color: #ffffff !important; background: transparent !important; font-weight: 600 !important;',
+        '  padding: 9px 12px !important; font-size: 13px !important; display: block !important; white-space: normal !important;',
+        '}',
+        'section.sec-all.blue-color li.his-sticky-open > ul li.his-sticky-open > a { background: #1e40af !important; color: #fde047 !important; }',
         '.btn-group.his-sticky-open > .dropdown-menu, .dropdown.his-sticky-open > .dropdown-menu {',
         '  position: fixed !important; left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important;',
         '  transform: translate(-50%, -50%) !important; width: 88vw !important; max-width: 420px !important; max-height: 74vh !important;',
@@ -83,8 +102,8 @@
         '  position: static !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important;',
         '  float: none !important; width: 100% !important; min-width: 0 !important;',
         '  margin: 2px 0 6px 0 !important; padding: 4px 0 4px 12px !important;',
-        '  box-shadow: none !important; border-left: 3px solid #93c5fd !important;',
-        '  background: #1e3a8a !important; max-height: none !important; overflow: visible !important;',
+        '  box-shadow: none !important; border: none !important; border-left: 3px solid #93c5fd !important;',
+        '  background: #172554 !important; max-height: none !important; overflow: visible !important;',
         '}',
         'section.sec-all.blue-color ul ul ul li a, .block_menu ul ul ul li a {',
         '  color: #f8fafc !important; font-size: 13px !important; padding: 7px 10px !important;',
@@ -245,7 +264,16 @@
         new win.MutationObserver(attachToIframes).observe(doc.body, { childList: true, subtree: true });
       }
 
-      if (!isTop) return;
+      if (!isTop) {
+        if (win.HisNative && typeof win.HisNative.printPage === 'function') {
+          win.print = function () { win.HisNative.printPage(); };
+        }
+        return;
+      }
+
+      if (win.HisNative && typeof win.HisNative.printPage === 'function') {
+        win.print = function () { win.HisNative.printPage(); };
+      }
 
       // Default: hide top HIS menu to save vertical space
       doc.body.classList.add('his-hide-menu');
@@ -312,8 +340,8 @@
         win.location.href = base + '?func=../ngoaitru/NGT02K001_KB_MHC';
       });
 
-      addBtn('🏥 DS Phòng khám', function () {
-        openMenuTarget(['danh sách phòng khám', 'danh sách bệnh nhân', 'tra cứu bệnh nhân', 'tra cứu hồ sơ'], null);
+      addBtn('🏥 Thiết lập phòng', function () {
+        win.location.href = base + '?func=../admin/SelDept';
       });
 
       addBtn('⚙️ Thiết lập TS', function () {
