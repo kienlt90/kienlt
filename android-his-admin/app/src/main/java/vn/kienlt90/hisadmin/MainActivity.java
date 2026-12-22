@@ -144,6 +144,11 @@ public class MainActivity extends Activity {
                         wv.evaluateJavascript(js, null);
                         return;
                     }
+                    String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                    if ((mimetype != null && mimetype.toLowerCase().contains("pdf")) || fileName.toLowerCase().endsWith(".pdf")) {
+                        downloadPdfWithCookies(url, fileName);
+                        return;
+                    }
                     DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
                     request.setMimeType(mimetype);
                     String cookies = CookieManager.getInstance().getCookie(url);
@@ -152,17 +157,11 @@ public class MainActivity extends Activity {
                     }
                     request.addRequestHeader("User-Agent", userAgent);
                     request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                    String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
                     request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     if (dm != null) {
-                        long dlId = dm.enqueue(request);
-                        if ((mimetype != null && mimetype.toLowerCase().contains("pdf")) || fileName.toLowerCase().endsWith(".pdf")) {
-                            pendingPdfDownloadId = dlId;
-                            Toast.makeText(MainActivity.this, "Đang tải PDF để mở: " + fileName, Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(MainActivity.this, "Đang tải: " + fileName, Toast.LENGTH_SHORT).show();
-                        }
+                        dm.enqueue(request);
+                        Toast.makeText(MainActivity.this, "Đang tải: " + fileName, Toast.LENGTH_SHORT).show();
                     }
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Không thể tải file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -184,7 +183,6 @@ public class MainActivity extends Activity {
             root.setOrientation(LinearLayout.VERTICAL);
             root.setBackgroundColor(Color.WHITE);
 
-            // Top bar for popup: Close | Title | Print PDF
             LinearLayout topBar = new LinearLayout(this);
             topBar.setOrientation(LinearLayout.HORIZONTAL);
             topBar.setBackgroundColor(Color.parseColor("#0f172a"));
@@ -195,24 +193,31 @@ public class MainActivity extends Activity {
             btnClose.setText("← Đóng");
             btnClose.setTextColor(Color.WHITE);
             btnClose.setBackgroundColor(Color.parseColor("#334155"));
-            btnClose.setPadding(24, 8, 24, 8);
+            btnClose.setPadding(20, 8, 20, 8);
 
             TextView title = new TextView(this);
             title.setText("Cửa sổ HIS / In phiếu");
             title.setTextColor(Color.WHITE);
             title.setTextSize(14f);
-            title.setPadding(24, 0, 16, 0);
+            title.setPadding(20, 0, 12, 0);
             LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             title.setLayoutParams(titleLp);
+
+            Button btnExt = new Button(this);
+            btnExt.setText("🌐 Ngoài");
+            btnExt.setTextColor(Color.WHITE);
+            btnExt.setBackgroundColor(Color.parseColor("#0f766e"));
+            btnExt.setPadding(18, 8, 18, 8);
 
             Button btnPrint = new Button(this);
             btnPrint.setText("🖨️ In / PDF");
             btnPrint.setTextColor(Color.WHITE);
             btnPrint.setBackgroundColor(Color.parseColor("#1d4ed8"));
-            btnPrint.setPadding(24, 8, 24, 8);
+            btnPrint.setPadding(18, 8, 18, 8);
 
             topBar.addView(btnClose);
             topBar.addView(title);
+            topBar.addView(btnExt);
             topBar.addView(btnPrint);
 
             final WebView popupWebView = new WebView(this);
@@ -225,6 +230,20 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     dialog.dismiss();
+                }
+            });
+
+            btnExt.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    String u = popupWebView.getUrl();
+                    if (u != null && u.startsWith("http")) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)));
+                        } catch (Exception ignored) {}
+                    } else {
+                        Toast.makeText(MainActivity.this, "Trang không có URL ngoài.", Toast.LENGTH_SHORT).show();
+                    }
                 }
             });
 
@@ -310,13 +329,73 @@ public class MainActivity extends Activity {
                 }
                 DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                 if (dm != null) {
-                    long id = dm.addCompletedDownload(fileName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), bytes.length, true);
-                    openDownloadedPdf(id);
+                    final long id = dm.addCompletedDownload(fileName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), bytes.length, true);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() { openDownloadedPdf(id); }
+                    });
                 }
             } catch (Exception e) {
                 showToastOnUi("Không mở được PDF: " + e.getMessage());
             }
         }
+
+        @JavascriptInterface
+        public void downloadAndOpenPdf(final String pdfUrl) {
+            downloadPdfWithCookies(pdfUrl, "VNPT_HIS_Phieu_" + System.currentTimeMillis() + ".pdf");
+        }
+    }
+
+    private void downloadPdfWithCookies(final String pdfUrl, final String fileName) {
+        showToastOnUi("Đang tải phiếu PDF...");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    URL u = new URL(pdfUrl);
+                    conn = (HttpURLConnection) u.openConnection();
+                    conn.setRequestMethod("GET");
+                    String cookies = CookieManager.getInstance().getCookie(pdfUrl);
+                    if (cookies != null) conn.setRequestProperty("Cookie", cookies);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+
+                    int code = conn.getResponseCode();
+                    if (code != 200) {
+                        showToastOnUi("Lỗi tải PDF (HTTP " + code + ")");
+                        return;
+                    }
+                    File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (!dlDir.exists()) dlDir.mkdirs();
+                    String safeName = fileName.toLowerCase().endsWith(".pdf") ? fileName : (fileName + ".pdf");
+                    File outFile = new File(dlDir, safeName);
+                    long total = 0;
+                    try (InputStream is = conn.getInputStream();
+                         FileOutputStream fos = new FileOutputStream(outFile)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = is.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                            total += n;
+                        }
+                    }
+                    DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                    if (dm != null) {
+                        final long id = dm.addCompletedDownload(safeName, "VNPT-HIS PDF", true, "application/pdf", outFile.getAbsolutePath(), total, true);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() { openDownloadedPdf(id); }
+                        });
+                    }
+                } catch (Exception e) {
+                    showToastOnUi("Lỗi mở PDF: " + e.getMessage());
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+        }).start();
     }
 
     private int getCurrentVersionCode() {

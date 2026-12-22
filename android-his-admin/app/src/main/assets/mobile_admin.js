@@ -42,6 +42,20 @@
         '.form-group { margin-bottom: 3px !important; }',
         '.btn-toolbar, .btn-group { margin-bottom: 3px !important; }',
         '.btn-toolbar .btn, .toolbar .btn { padding: 4px 8px !important; font-size: 12px !important; }',
+        /* Fix 1: Keep action toolbars & nav-tabs on 1 neat scrollable row (no awkward 2-3 row wrapping!) */
+        '.btn-toolbar, .toolbar-actions, .panel-heading .btn-group-wrap {',
+        '  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;',
+        '  -webkit-overflow-scrolling: touch !important; align-items: center !important; gap: 3px !important; width: 100% !important;',
+        '}',
+        '.btn-toolbar > *, .btn-toolbar .btn-group, .btn-toolbar > .btn, .btn-toolbar > button, .btn-toolbar > a {',
+        '  float: none !important; flex-shrink: 0 !important; white-space: nowrap !important; margin: 0 !important;',
+        '}',
+        '.nav-tabs {',
+        '  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;',
+        '  -webkit-overflow-scrolling: touch !important; border-bottom: 2px solid #94a3b8 !important;',
+        '}',
+        '.nav-tabs > li { float: none !important; flex-shrink: 0 !important; margin-bottom: 0 !important; }',
+        '.nav-tabs > li > a { white-space: nowrap !important; }',
         /* Compact jqGrid empty height so it does not leave a huge white void */
         '.ui-jqgrid .ui-jqgrid-bdiv { height: auto !important; min-height: 110px !important; max-height: 50vh !important; }',
         'label, .control-label, th, td, span, p { color: #0f172a; }',
@@ -64,13 +78,22 @@
         '.ui-jqgrid tr.jqgrow td { font-size: 13px !important; color: #0f172a !important; border-color: #cbd5e1 !important; }',
         '.ui-jqgrid tr.jqgrow:nth-child(even) td { background: #f8fafc !important; }',
         '.ui-jqgrid tr.ui-state-highlight td { background: #dbeafe !important; color: #1e3a8a !important; font-weight: 600 !important; }',
+        /* Keep top HIS menu bar on 1 horizontal scrollable row so row-2 never overlaps opened dropdowns */
+        'section.sec-all.blue-color .header_menu > ul, section.sec-all.blue-color .block_menu > ul {',
+        '  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;',
+        '  white-space: nowrap !important; -webkit-overflow-scrolling: touch !important; align-items: center !important;',
+        '}',
+        'section.sec-all.blue-color .header_menu > ul > li, section.sec-all.blue-color .block_menu > ul > li {',
+        '  flex-shrink: 0 !important; float: none !important;',
+        '}',
         /* Sticky Dropdowns: solid blue background + crisp white text for top HIS menu; centered touch-sheet for toolbar dropdowns */
         '.btn-toolbar, .btn-group, .dropdown, .panel-heading, .box-header { overflow: visible !important; }',
         '.his-sticky-open > .dropdown-menu, .his-sticky-open > ul, .his-sticky-menu-shown {',
         '  display: block !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;',
-        '  z-index: 2147483000 !important; max-height: 70vh !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;',
+        '  z-index: 2147483500 !important; max-height: 70vh !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;',
         '}',
         'section.sec-all.blue-color li.his-sticky-open > ul, .block_menu li.his-sticky-open > ul {',
+        '  position: fixed !important;',
         '  background: #1d4ed8 !important; border: 1.5px solid #93c5fd !important; border-radius: 8px !important;',
         '  width: 280px !important; max-width: 90vw !important; padding: 4px 0 !important;',
         '  box-shadow: 0 12px 30px rgba(15,23,42,0.45) !important;',
@@ -172,7 +195,16 @@
         closeStickyExcept(container);
         container.classList.add('his-sticky-open', 'open');
         var menu = container.querySelector(':scope > .dropdown-menu, :scope > ul');
-        if (menu) menu.classList.add('his-sticky-menu-shown');
+        if (menu) {
+          menu.classList.add('his-sticky-menu-shown');
+          // Position level-2 top HIS menu below trigger with fixed coordinates so single-row overflow-x:auto never clips it
+          if (container.closest('section.sec-all.blue-color') && !container.parentElement.closest('li')) {
+            var rect = container.getBoundingClientRect();
+            menu.style.top = Math.max(40, Math.round(rect.bottom + 2)) + 'px';
+            menu.style.left = Math.max(6, Math.min(Math.round(rect.left), win.innerWidth - 290)) + 'px';
+            menu.style.right = 'auto';
+          }
+        }
         lastOpenedContainer = container;
         lastOpenedAt = Date.now();
       }
@@ -236,8 +268,93 @@
         }, true);
       });
 
+      // Detect inline <embed>, <object>, or <iframe> PDFs (Android WebView leaves them blank white!) and open in native PDF viewer
+      function scanAndOpenEmbeddedPdf() {
+        if (!win.HisNative) return;
+        var nodes = doc.querySelectorAll('embed[type*="pdf"], object[type*="pdf"], iframe[src*=".pdf"], iframe[src^="blob:"], iframe[src^="data:application/pdf"], embed[src^="blob:"], embed[src^="data:application/pdf"]');
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          if (el.__hisPdfHandled) continue;
+          var src = el.getAttribute('src') || el.getAttribute('data') || '';
+          if (!src) continue;
+          el.__hisPdfHandled = true;
+          if (src.indexOf('blob:') === 0 || src.indexOf('data:') === 0) {
+            (function (u) {
+              fetch(u).then(function (r) { return r.blob(); }).then(function (b) {
+                var fr = new FileReader();
+                fr.onloadend = function () {
+                  if (win.HisNative.saveBase64Pdf) win.HisNative.saveBase64Pdf(fr.result, 'VNPT_HIS_Phieu_' + Date.now() + '.pdf');
+                };
+                fr.readAsDataURL(b);
+              }).catch(function () {});
+            })(src);
+          } else if (win.HisNative.downloadAndOpenPdf) {
+            try {
+              var absUrl = new URL(src, win.location.href).href;
+              win.HisNative.downloadAndOpenPdf(absUrl);
+            } catch (err) {}
+          }
+        }
+      }
+      setTimeout(scanAndOpenEmbeddedPdf, 350);
+
+      // Fix 1 & 2 runtime cleanup: single-row any multi-button toolbar & collapse empty tall spacer boxes (red box 2)
+      function compactHisLayout() {
+        try {
+          // 1. Find any toolbar container with >= 5 buttons/btn-groups (like Ký số / In ấn / DS Khám...) and make it 1 scrollable row
+          var candidates = doc.querySelectorAll('div, td');
+          for (var i = 0; i < candidates.length; i++) {
+            var box = candidates[i];
+            if (box.closest('#his-admin-bar, section.sec-all.blue-color, .ui-jqgrid, .nav-tabs')) continue;
+            var directBtns = box.querySelectorAll(':scope > button, :scope > a.btn, :scope > .btn-group, :scope > div > button');
+            if (directBtns.length >= 6 && box.offsetHeight > 50 && box.offsetHeight < 180) {
+              box.style.setProperty('display', 'flex', 'important');
+              box.style.setProperty('flex-wrap', 'nowrap', 'important');
+              box.style.setProperty('overflow-x', 'auto', 'important');
+              box.style.setProperty('overflow-y', 'hidden', 'important');
+              box.style.setProperty('-webkit-overflow-scrolling', 'touch', 'important');
+              box.style.setProperty('align-items', 'center', 'important');
+              box.style.setProperty('gap', '3px', 'important');
+              for (var b = 0; b < box.children.length; b++) {
+                box.children[b].style.setProperty('float', 'none', 'important');
+                box.children[b].style.setProperty('flex-shrink', '0', 'important');
+                box.children[b].style.setProperty('white-space', 'nowrap', 'important');
+                box.children[b].style.setProperty('margin', '0', 'important');
+              }
+            }
+          }
+
+          // 2. Collapse empty tall gray/white spacer boxes next to search bars (eliminates blank gap above jqGrid)
+          var divs = doc.querySelectorAll('div, td');
+          for (var j = 0; j < divs.length; j++) {
+            var d = divs[j];
+            if (d.closest('.ui-jqgrid, #his-admin-bar, section.sec-all.blue-color')) continue;
+            if (d.offsetHeight >= 95 && d.offsetHeight <= 350 && d.offsetWidth > 30 && d.offsetWidth < 260) {
+              var txt = (d.textContent || '').replace(/\s+/g, '');
+              var hasInput = d.querySelector('input, select, textarea, button, table, canvas, svg');
+              var hasRealImg = false;
+              var imgs = d.querySelectorAll('img');
+              for (var k = 0; k < imgs.length; k++) {
+                if (imgs[k].src && imgs[k].src.indexOf('no') === -1 && imgs[k].src.indexOf('avatar') === -1) {
+                  hasRealImg = true;
+                }
+              }
+              if (txt.length === 0 && !hasInput && !hasRealImg) {
+                d.style.setProperty('height', 'auto', 'important');
+                d.style.setProperty('min-height', '0', 'important');
+                d.style.setProperty('display', 'none', 'important');
+              }
+            }
+          }
+        } catch (err) {}
+      }
+      setTimeout(compactHisLayout, 400);
+      setTimeout(compactHisLayout, 1100);
+
       // Attach to any same-origin iframes
       function attachToIframes() {
+        scanAndOpenEmbeddedPdf();
+        compactHisLayout();
         var frames = doc.querySelectorAll('iframe');
         for (var i = 0; i < frames.length; i++) {
           (function (fr) {
