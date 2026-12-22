@@ -504,7 +504,55 @@
       // Default: hide top HIS menu to save vertical space
       doc.body.classList.add('his-hide-menu');
 
-      if (win.location.pathname.indexOf('manager.jsp') === -1) return;
+      if (win.location.pathname.indexOf('manager.jsp') === -1) {
+        // On login.jsp: enable Samsung Pass autofill + per-server credential remember in App
+        if (win.location.pathname.indexOf('login') !== -1) {
+          try {
+            var passInp = doc.querySelector('input[type="password"]');
+            var textInps = doc.querySelectorAll('input[type="text"], input:not([type])');
+            var userInp = null;
+            for (var ti = 0; ti < textInps.length; ti++) {
+              if (textInps[ti].offsetParent !== null) { userInp = textInps[ti]; break; }
+            }
+            // Allow Samsung Pass / Android Autofill by removing autocomplete="off"
+            if (userInp) { userInp.setAttribute('autocomplete', 'username'); }
+            if (passInp) { passInp.setAttribute('autocomplete', 'current-password'); }
+
+            if (win.HisNative && typeof win.HisNative.getLoginCred === 'function' && userInp && passInp) {
+              var savedRaw = win.HisNative.getLoginCred(win.location.origin);
+              if (savedRaw) {
+                try {
+                  var cred = JSON.parse(savedRaw);
+                  if (cred.u && !userInp.value) userInp.value = cred.u;
+                  if (cred.p && !passInp.value) passInp.value = cred.p;
+                } catch (err) {}
+              }
+              var saveCredFn = function () {
+                if (userInp.value && passInp.value && win.HisNative.saveLoginCred) {
+                  win.HisNative.saveLoginCred(win.location.origin, userInp.value.trim(), passInp.value);
+                }
+              };
+              var loginForm = passInp.closest('form');
+              if (loginForm) loginForm.addEventListener('submit', saveCredFn, true);
+              var submitBtns = doc.querySelectorAll('button, input[type="submit"], input[type="button"], a.btn');
+              for (var sb = 0; sb < submitBtns.length; sb++) {
+                submitBtns[sb].addEventListener('click', saveCredFn, true);
+              }
+            }
+          } catch (err) {}
+        }
+
+        // On login.jsp or other pages, show a compact "Đổi Server" button so user can switch hospital URL before logging in
+        if (win.HisNative && typeof win.HisNative.openSiteSwitcher === 'function') {
+          var loginSwitchBtn = doc.createElement('button');
+          loginSwitchBtn.type = 'button';
+          loginSwitchBtn.textContent = '🌐 Đổi Server HIS';
+          loginSwitchBtn.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:2147483647;padding:8px 14px;border-radius:999px;border:1px solid #60a5fa;background:#0f172a;color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.3);';
+          loginSwitchBtn.onclick = function () { win.HisNative.openSiteSwitcher(); };
+          doc.body.appendChild(loginSwitchBtn);
+        }
+        return;
+      }
 
       function findMenuLink(keywords) {
         var links = doc.querySelectorAll('section.sec-all a, .block_menu a, .header_menu a, #menu a, nav a');
@@ -591,6 +639,12 @@
         doc.documentElement.style.zoom = String(z);
         localStorage.setItem('his_mobile_zoom', String(z));
       });
+
+      if (win.HisNative && typeof win.HisNative.openSiteSwitcher === 'function') {
+        addBtn('🌐 Đổi BV', function () {
+          win.HisNative.openSiteSwitcher();
+        });
+      }
 
       if (win.HisNative && typeof win.HisNative.checkUpdate === 'function') {
         addBtn('⬆️ Update', function () {

@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -22,6 +23,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.text.InputType;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -36,6 +38,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -58,7 +61,10 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
 
-    private static final String HIS_URL = "https://bvbinhduong.vncare.vn/vnpthis/";
+    private static final String DEFAULT_HIS_URL = "https://bvbinhduong.vncare.vn/vnpthis/";
+    private static final String PREFS_NAME = "vnpt_his_prefs";
+    private static final String KEY_CURRENT_URL = "current_his_url";
+    private static final String KEY_SAVED_URLS = "saved_his_urls";
     private static final String RELEASE_API_URL = "https://api.github.com/repos/kienlt90/kienlt/releases/latest";
 
     private WebView webView;
@@ -84,7 +90,7 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(HIS_URL);
+            webView.loadUrl(getCurrentHisUrl());
         }
 
         // Auto-check for APK updates on startup
@@ -335,6 +341,151 @@ public class MainActivity extends Activity {
         public void downloadAndOpenPdf(final String pdfUrl) {
             downloadPdfWithCookies(pdfUrl, "VNPT_HIS_Phieu_" + System.currentTimeMillis() + ".pdf");
         }
+
+        @JavascriptInterface
+        public void openSiteSwitcher() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    showSiteSwitcherDialog();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void saveLoginCred(String origin, String user, String pass) {
+            try {
+                if (origin == null || user == null || user.isEmpty()) return;
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                JSONObject obj = new JSONObject();
+                obj.put("u", user);
+                obj.put("p", pass != null ? pass : "");
+                prefs.edit().putString("cred_" + origin, obj.toString()).apply();
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public String getLoginCred(String origin) {
+            try {
+                if (origin == null) return "";
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                return prefs.getString("cred_" + origin, "");
+            } catch (Exception e) {
+                return "";
+            }
+        }
+    }
+
+    private String getCurrentHisUrl() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        return prefs.getString(KEY_CURRENT_URL, DEFAULT_HIS_URL);
+    }
+
+    private JSONArray getSavedSites() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String raw = prefs.getString(KEY_SAVED_URLS, null);
+        if (raw != null) {
+            try { return new JSONArray(raw); } catch (Exception ignored) {}
+        }
+        JSONArray defaults = new JSONArray();
+        try {
+            JSONObject s1 = new JSONObject();
+            s1.put("name", "BV Bình Dương");
+            s1.put("url", "https://bvbinhduong.vncare.vn/vnpthis/");
+            defaults.put(s1);
+
+            JSONObject s2 = new JSONObject();
+            s2.put("name", "ĐK Bưu Điện");
+            s2.put("url", "https://dakhoabuudien.vncare.vn/vnpthis/login/login.jsp");
+            defaults.put(s2);
+        } catch (Exception ignored) {}
+        prefs.edit().putString(KEY_SAVED_URLS, defaults.toString()).apply();
+        return defaults;
+    }
+
+    private void showSiteSwitcherDialog() {
+        try {
+            final JSONArray sites = getSavedSites();
+            final String current = getCurrentHisUrl();
+            String[] labels = new String[sites.length()];
+            for (int i = 0; i < sites.length(); i++) {
+                JSONObject obj = sites.getJSONObject(i);
+                String u = obj.optString("url", "");
+                String n = obj.optString("name", u);
+                labels[i] = (u.equals(current) ? "✅ " : "") + n + "\n" + u;
+            }
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Chọn / Đổi Server VNPT-HIS")
+                    .setItems(labels, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                String targetUrl = sites.getJSONObject(which).optString("url", DEFAULT_HIS_URL);
+                                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_CURRENT_URL, targetUrl).apply();
+                                webView.loadUrl(targetUrl);
+                                Toast.makeText(MainActivity.this, "Đang chuyển sang: " + targetUrl, Toast.LENGTH_SHORT).show();
+                            } catch (Exception ignored) {}
+                        }
+                    })
+                    .setPositiveButton("+ Thêm URL mới", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            showAddSiteDialog();
+                        }
+                    })
+                    .setNegativeButton("Đóng", null)
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Lỗi mở danh sách server: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showAddSiteDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(40, 24, 40, 12);
+
+        final EditText etName = new EditText(this);
+        etName.setHint("Tên bệnh viện (vd: ĐK Bưu Điện)");
+        layout.addView(etName);
+
+        final EditText etUrl = new EditText(this);
+        etUrl.setHint("https://tenmien.vncare.vn/vnpthis/");
+        etUrl.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        layout.addView(etUrl);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Thêm đường dẫn VNPT-HIS mới")
+                .setView(layout)
+                .setPositiveButton("Lưu & Mở ngay", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String u = etUrl.getText().toString().trim();
+                        if (u.isEmpty()) return;
+                        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                            u = "https://" + u;
+                        }
+                        String n = etName.getText().toString().trim();
+                        if (n.isEmpty()) {
+                            try { n = Uri.parse(u).getHost(); } catch (Exception ignored) { n = u; }
+                        }
+                        try {
+                            JSONArray sites = getSavedSites();
+                            JSONObject item = new JSONObject();
+                            item.put("name", n);
+                            item.put("url", u);
+                            sites.put(item);
+                            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                    .putString(KEY_SAVED_URLS, sites.toString())
+                                    .putString(KEY_CURRENT_URL, u)
+                                    .apply();
+                            webView.loadUrl(u);
+                        } catch (Exception ignored) {}
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
     }
 
     private void savePdfBytesAndOpen(byte[] bytes, String fileName) throws Exception {
