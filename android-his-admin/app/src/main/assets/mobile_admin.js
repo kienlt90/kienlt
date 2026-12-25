@@ -133,10 +133,30 @@
         '  color: #f8fafc !important; font-size: 13px !important; padding: 7px 10px !important;',
         '}',
         /* Slim Floating Quick Bar */
-        '#his-admin-bar { position: fixed; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; max-width: 97vw; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }',
-        '#his-admin-bar button { height: 28px; line-height: 1; padding: 0 9px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14); color: #ffffff !important; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; }',
+        '#his-admin-bar { position: fixed; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 5px; padding: 5px 8px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; max-width: 97vw; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }',
+        '#his-admin-bar button { height: 28px; line-height: 1; padding: 0 9px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.14); color: #ffffff !important; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }',
         '#his-admin-bar button.his-btn-primary { background: #2563eb !important; border-color: #60a5fa !important; }',
-        '#his-admin-fab { position: fixed; bottom: 10px; right: 10px; z-index: 2147483647; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #93c5fd; background: #1d4ed8; color: #fff; font-size: 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); display: none; align-items: center; justify-content: center; cursor: pointer; }'
+        '#his-admin-fab { position: fixed; bottom: 10px; right: 10px; z-index: 2147483647; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #93c5fd; background: #1d4ed8; color: #fff; font-size: 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); display: none; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }',
+        /* Optional Dark Mode (toggled via body.his-dark-mode) */
+        'html.his-dark-mode, body.his-dark-mode, body.his-dark-mode div.page-wrap, body.his-dark-mode #divMain.container { background: #0b1120 !important; color: #f1f5f9 !important; }',
+        'body.his-dark-mode .panel, body.his-dark-mode .panel-body, body.his-dark-mode .box, body.his-dark-mode .box-body, body.his-dark-mode .card, body.his-dark-mode .well, body.his-dark-mode .modal-content { background: #1e293b !important; color: #f1f5f9 !important; border-color: #334155 !important; }',
+        'body.his-dark-mode label, body.his-dark-mode .control-label, body.his-dark-mode th, body.his-dark-mode td, body.his-dark-mode span, body.his-dark-mode p, body.his-dark-mode h1, body.his-dark-mode h2, body.his-dark-mode h3, body.his-dark-mode h4 { color: #e2e8f0; }',
+        'body.his-dark-mode .form-control, body.his-dark-mode input[type="text"], body.his-dark-mode input[type="search"], body.his-dark-mode input[type="number"], body.his-dark-mode input[type="password"], body.his-dark-mode select, body.his-dark-mode textarea { background-color: #0f172a !important; color: #f8fafc !important; border-color: #475569 !important; }',
+        'body.his-dark-mode input[readonly], body.his-dark-mode input[disabled], body.his-dark-mode select[disabled], body.his-dark-mode textarea[disabled] { background-color: #334155 !important; color: #cbd5e1 !important; border-color: #475569 !important; }',
+        'body.his-dark-mode .btn-default, body.his-dark-mode .btn-light, body.his-dark-mode .btn-secondary { background-color: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important; }',
+        'body.his-dark-mode .btn[disabled], body.his-dark-mode button[disabled], body.his-dark-mode .btn.disabled { background-color: #0f172a !important; color: #64748b !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .nav-tabs { border-bottom-color: #334155 !important; }',
+        'body.his-dark-mode .nav-tabs > li > a { background: #1e293b !important; color: #cbd5e1 !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .nav-tabs > li.active > a { background: #2563eb !important; color: #ffffff !important; border-color: #3b82f6 !important; }',
+        'body.his-dark-mode .ui-jqgrid, body.his-dark-mode .ui-jqgrid-view, body.his-dark-mode .ui-jqgrid-bdiv, body.his-dark-mode .ui-jqgrid-pager { background: #0f172a !important; border-color: #334155 !important; color: #e2e8f0 !important; }',
+        'body.his-dark-mode .ui-jqgrid .ui-jqgrid-htable th { background: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .ui-jqgrid .ui-jqgrid-htable th div { color: #f8fafc !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.jqgrow td { background: #0f172a !important; color: #e2e8f0 !important; border-color: #1e293b !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.jqgrow:nth-child(even) td { background: #162032 !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.ui-state-highlight td { background: #1e3a8a !important; color: #ffffff !important; }',
+        'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu, body.his-dark-mode .dropdown.his-sticky-open > .dropdown-menu { background: #1e293b !important; border-color: #60a5fa !important; }',
+        'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu a, body.his-dark-mode .dropdown.his-sticky-open > .dropdown-menu a, body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu button { color: #f8fafc !important; }',
+        'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu li { border-bottom-color: #334155 !important; }'
       ].join('\n');
       if (doc.head) doc.head.appendChild(style);
 
@@ -490,6 +510,15 @@
         new win.MutationObserver(attachToIframes).observe(doc.body, { childList: true, subtree: true });
       }
 
+      // Apply saved Dark Mode preference (for both top window and iframes)
+      function applyDarkModeState() {
+        var isDark = localStorage.getItem('his_dark_mode') === '1';
+        doc.documentElement.classList.toggle('his-dark-mode', isDark);
+        if (doc.body) doc.body.classList.toggle('his-dark-mode', isDark);
+        return isDark;
+      }
+      applyDarkModeState();
+
       if (!isTop) {
         if (win.HisNative && typeof win.HisNative.printPage === 'function') {
           win.print = function () { win.HisNative.printPage(); };
@@ -562,6 +591,11 @@
           if (typeof win.HisNative.openImportCreds === 'function') {
             makeLoginBtn('📥 Nhập file TK', '#0f766e', function () { win.HisNative.openImportCreds(); });
           }
+          makeLoginBtn(applyDarkModeState() ? '☀️ Sáng' : '🌙 Tối', '#334155', function () {
+            var next = localStorage.getItem('his_dark_mode') === '1' ? '0' : '1';
+            localStorage.setItem('his_dark_mode', next);
+            this.textContent = applyDarkModeState() ? '☀️ Sáng' : '🌙 Tối';
+          });
           makeLoginBtn('🌐 Đổi Server', '#0f172a', function () { win.HisNative.openSiteSwitcher(); });
           doc.body.appendChild(loginBar);
         }
@@ -602,6 +636,44 @@
       var fab = doc.createElement('button');
       fab.id = 'his-admin-fab';
       fab.textContent = '🛠️';
+
+      // Prevent Android WebView double-tap-to-zoom when tapping bottom bar buttons rapidly
+      function preventDoubleTapZoom(el) {
+        var lastTap = 0;
+        var startX = 0;
+        var startY = 0;
+        var moved = false;
+        el.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches.length === 1) {
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+            moved = false;
+          }
+        }, { passive: true });
+        el.addEventListener('touchmove', function (e) {
+          if (e.touches && e.touches.length === 1) {
+            if (Math.abs(e.touches[0].clientX - startX) > 8 || Math.abs(e.touches[0].clientY - startY) > 8) {
+              moved = true;
+            }
+          }
+        }, { passive: true });
+        el.addEventListener('touchend', function (e) {
+          if (moved) return;
+          var now = Date.now();
+          if (now - lastTap < 350) {
+            e.preventDefault();
+            var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+            if (btn) btn.click();
+          }
+          lastTap = now;
+        }, { passive: false });
+        el.addEventListener('dblclick', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      }
+      preventDoubleTapZoom(bar);
+      preventDoubleTapZoom(fab);
 
       function addBtn(label, fn, cls) {
         var b = doc.createElement('button');
@@ -652,6 +724,12 @@
         z = Math.min(2.0, Math.round((z + 0.1) * 10) / 10);
         doc.documentElement.style.zoom = String(z);
         localStorage.setItem('his_mobile_zoom', String(z));
+      });
+
+      var darkBtn = addBtn(applyDarkModeState() ? '☀️ Sáng' : '🌙 Tối', function () {
+        var next = localStorage.getItem('his_dark_mode') === '1' ? '0' : '1';
+        localStorage.setItem('his_dark_mode', next);
+        darkBtn.textContent = applyDarkModeState() ? '☀️ Sáng' : '🌙 Tối';
       });
 
       if (win.HisNative && typeof win.HisNative.openSiteSwitcher === 'function') {
