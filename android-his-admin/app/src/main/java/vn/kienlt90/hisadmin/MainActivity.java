@@ -462,10 +462,10 @@ public class MainActivity extends Activity {
                             } catch (Exception ignored) {}
                         }
                     })
-                    .setNeutralButton("📥 Nhập file TK", new DialogInterface.OnClickListener() {
+                    .setNeutralButton("⚙️ Sửa / Xóa TK", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
-                            launchCredFilePicker();
+                            showManageCredsDialog(origin);
                         }
                     })
                     .setNegativeButton("Đóng", null)
@@ -473,6 +473,84 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Lỗi chọn tài khoản: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void showManageCredsDialog(final String origin) {
+        try {
+            final JSONArray list = getCredList(origin);
+            if (list.length() == 0) return;
+            String[] items = new String[list.length()];
+            for (int i = 0; i < list.length(); i++) {
+                items[i] = "✏️ " + list.getJSONObject(i).optString("u", "");
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Chọn TK để Sửa / Xóa")
+                    .setItems(items, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, final int idx) {
+                            try {
+                                final JSONObject cur = list.getJSONObject(idx);
+                                LinearLayout layout = new LinearLayout(MainActivity.this);
+                                layout.setOrientation(LinearLayout.VERTICAL);
+                                layout.setPadding(40, 20, 40, 10);
+
+                                final EditText etU = new EditText(MainActivity.this);
+                                etU.setHint("Tên đăng nhập");
+                                etU.setText(cur.optString("u", ""));
+                                layout.addView(etU);
+
+                                final EditText etP = new EditText(MainActivity.this);
+                                etP.setHint("Mật khẩu");
+                                etP.setText(cur.optString("p", ""));
+                                layout.addView(etP);
+
+                                new AlertDialog.Builder(MainActivity.this)
+                                        .setTitle("Sửa / Xóa tài khoản")
+                                        .setView(layout)
+                                        .setPositiveButton("💾 Lưu sửa", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface d, int w) {
+                                                try {
+                                                    String nu = etU.getText().toString().trim();
+                                                    String np = etP.getText().toString();
+                                                    if (nu.isEmpty()) return;
+                                                    JSONObject updatedObj = new JSONObject();
+                                                    updatedObj.put("u", nu);
+                                                    updatedObj.put("p", np);
+                                                    list.put(idx, updatedObj);
+                                                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                                            .putString("cred_list_" + origin, list.toString())
+                                                            .putString("cred_" + origin, updatedObj.toString())
+                                                            .apply();
+                                                    Toast.makeText(MainActivity.this, "Đã cập nhật tài khoản!", Toast.LENGTH_SHORT).show();
+                                                } catch (Exception ignored) {}
+                                            }
+                                        })
+                                        .setNeutralButton("🗑️ Xóa TK", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface d, int w) {
+                                                try {
+                                                    JSONArray next = new JSONArray();
+                                                    for (int k = 0; k < list.length(); k++) {
+                                                        if (k != idx) next.put(list.getJSONObject(k));
+                                                    }
+                                                    SharedPreferences.Editor ed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                                            .putString("cred_list_" + origin, next.toString());
+                                                    if (next.length() > 0) ed.putString("cred_" + origin, next.getJSONObject(0).toString());
+                                                    else ed.remove("cred_" + origin);
+                                                    ed.apply();
+                                                    Toast.makeText(MainActivity.this, "Đã xóa tài khoản!", Toast.LENGTH_SHORT).show();
+                                                } catch (Exception ignored) {}
+                                            }
+                                        })
+                                        .setNegativeButton("Hủy", null)
+                                        .show();
+                            } catch (Exception ignored) {}
+                        }
+                    })
+                    .setNegativeButton("Quay lại", null)
+                    .show();
+        } catch (Exception ignored) {}
     }
 
     private void showImportOptionsDialog() {
@@ -747,10 +825,10 @@ public class MainActivity extends Activity {
                             showAddSiteDialog();
                         }
                     })
-                    .setNeutralButton("📥 Nhập file TK", new DialogInterface.OnClickListener() {
+                    .setNeutralButton("⚙️ Sửa / Xóa", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
-                            launchCredFilePicker();
+                            showManageSitesDialog();
                         }
                     })
                     .setNegativeButton("Đóng", null)
@@ -758,6 +836,89 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Lỗi mở danh sách server: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void showManageSitesDialog() {
+        try {
+            final JSONArray sites = getSavedSites();
+            if (sites.length() == 0) return;
+            String[] labels = new String[sites.length()];
+            for (int i = 0; i < sites.length(); i++) {
+                JSONObject obj = sites.getJSONObject(i);
+                labels[i] = "✏️ " + obj.optString("name", "") + "\n" + obj.optString("url", "");
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Chọn Server để Sửa / Xóa")
+                    .setItems(labels, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, final int idx) {
+                            try {
+                                final JSONObject cur = sites.getJSONObject(idx);
+                                LinearLayout layout = new LinearLayout(MainActivity.this);
+                                layout.setOrientation(LinearLayout.VERTICAL);
+                                layout.setPadding(40, 20, 40, 10);
+
+                                final EditText etName = new EditText(MainActivity.this);
+                                etName.setHint("Tên bệnh viện");
+                                etName.setText(cur.optString("name", ""));
+                                layout.addView(etName);
+
+                                final EditText etUrl = new EditText(MainActivity.this);
+                                etUrl.setHint("https://...");
+                                etUrl.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+                                etUrl.setText(cur.optString("url", ""));
+                                layout.addView(etUrl);
+
+                                new AlertDialog.Builder(MainActivity.this)
+                                        .setTitle("Sửa / Xóa Server")
+                                        .setView(layout)
+                                        .setPositiveButton("💾 Lưu sửa", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface d, int w) {
+                                                try {
+                                                    String u = etUrl.getText().toString().trim();
+                                                    if (u.isEmpty()) return;
+                                                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+                                                    String n = etName.getText().toString().trim();
+                                                    if (n.isEmpty()) n = u;
+                                                    JSONObject updated = new JSONObject();
+                                                    updated.put("name", n);
+                                                    updated.put("url", u);
+                                                    sites.put(idx, updated);
+                                                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                                            .putString(KEY_SAVED_URLS, sites.toString())
+                                                            .apply();
+                                                    Toast.makeText(MainActivity.this, "Đã cập nhật server!", Toast.LENGTH_SHORT).show();
+                                                } catch (Exception ignored) {}
+                                            }
+                                        })
+                                        .setNeutralButton("🗑️ Xóa Server", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface d, int w) {
+                                                try {
+                                                    if (sites.length() <= 1) {
+                                                        Toast.makeText(MainActivity.this, "Phải giữ lại ít nhất 1 server.", Toast.LENGTH_SHORT).show();
+                                                        return;
+                                                    }
+                                                    JSONArray next = new JSONArray();
+                                                    for (int k = 0; k < sites.length(); k++) {
+                                                        if (k != idx) next.put(sites.getJSONObject(k));
+                                                    }
+                                                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                                            .putString(KEY_SAVED_URLS, next.toString())
+                                                            .apply();
+                                                    Toast.makeText(MainActivity.this, "Đã xóa server!", Toast.LENGTH_SHORT).show();
+                                                } catch (Exception ignored) {}
+                                            }
+                                        })
+                                        .setNegativeButton("Hủy", null)
+                                        .show();
+                            } catch (Exception ignored) {}
+                        }
+                    })
+                    .setNegativeButton("Quay lại", null)
+                    .show();
+        } catch (Exception ignored) {}
     }
 
     private void showAddSiteDialog() {
