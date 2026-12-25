@@ -1072,48 +1072,83 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                HttpURLConnection conn = null;
                 try {
-                    URL url = new URL(RELEASE_API_URL);
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setRequestMethod("GET");
-                    conn.setRequestProperty("Accept", "application/vnd.github+json");
-                    conn.setRequestProperty("User-Agent", "VNPT-HIS-Admin-Android");
-                    conn.setConnectTimeout(8000);
-                    conn.setReadTimeout(8000);
+                    String tagName = "";
+                    String body = "";
+                    String apkUrl = null;
 
-                    if (conn.getResponseCode() != 200) {
-                        if (manualTrigger) showToastOnUi("Không kiểm tra được bản mới (HTTP " + conn.getResponseCode() + ")");
-                        return;
+                    // 1. Try GitHub API first
+                    HttpURLConnection conn = null;
+                    try {
+                        URL url = new URL(RELEASE_API_URL);
+                        conn = (HttpURLConnection) url.openConnection();
+                        conn.setRequestMethod("GET");
+                        conn.setRequestProperty("Accept", "application/vnd.github+json");
+                        conn.setRequestProperty("User-Agent", "VNPT-HIS-Admin-Android");
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(20000);
+
+                        if (conn.getResponseCode() == 200) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                            br.close();
+
+                            JSONObject json = new JSONObject(sb.toString());
+                            tagName = json.optString("tag_name", "");
+                            body = json.optString("body", "");
+
+                            JSONArray assets = json.optJSONArray("assets");
+                            if (assets != null) {
+                                for (int i = 0; i < assets.length(); i++) {
+                                    JSONObject asset = assets.getJSONObject(i);
+                                    String name = asset.optString("name", "");
+                                    if (name.endsWith(".apk")) {
+                                        apkUrl = asset.optString("browser_download_url", "");
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                        // Fallback below
+                    } finally {
+                        if (conn != null) conn.disconnect();
                     }
 
-                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                    br.close();
+                    // 2. Fallback to github.com/releases/latest redirect (no API rate-limit)
+                    if (apkUrl == null || apkUrl.isEmpty()) {
+                        HttpURLConnection fbConn = null;
+                        try {
+                            URL fbUrl = new URL("https://github.com/kienlt90/kienlt/releases/latest");
+                            fbConn = (HttpURLConnection) fbUrl.openConnection();
+                            fbConn.setInstanceFollowRedirects(false);
+                            fbConn.setRequestMethod("GET");
+                            fbConn.setRequestProperty("User-Agent", "VNPT-HIS-Admin-Android");
+                            fbConn.setConnectTimeout(15000);
+                            fbConn.setReadTimeout(20000);
+                            int code = fbConn.getResponseCode();
+                            String loc = fbConn.getHeaderField("Location");
+                            if ((code == 301 || code == 302) && loc != null && loc.contains("/releases/tag/")) {
+                                tagName = loc.substring(loc.lastIndexOf('/') + 1).trim();
+                                if (!tagName.isEmpty()) {
+                                    apkUrl = "https://github.com/kienlt90/kienlt/releases/download/" + tagName + "/VNPT-HIS-Admin.apk";
+                                }
+                            }
+                        } finally {
+                            if (fbConn != null) fbConn.disconnect();
+                        }
+                    }
 
-                    JSONObject json = new JSONObject(sb.toString());
-                    String tagName = json.optString("tag_name", "");
-                    String body = json.optString("body", "");
+                    if (apkUrl == null || apkUrl.isEmpty()) {
+                        throw new Exception("Không lấy được thông tin bản phát hành mới nhất");
+                    }
 
                     int remoteCode = parseVersionCode(body, tagName);
                     int currentCode = getCurrentVersionCode();
 
-                    String apkUrl = null;
-                    JSONArray assets = json.optJSONArray("assets");
-                    if (assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            JSONObject asset = assets.getJSONObject(i);
-                            String name = asset.optString("name", "");
-                            if (name.endsWith(".apk")) {
-                                apkUrl = asset.optString("browser_download_url", "");
-                                break;
-                            }
-                        }
-                    }
-
-                    if (apkUrl != null && !apkUrl.isEmpty() && remoteCode > currentCode) {
+                    if (remoteCode > currentCode) {
                         final String finalApkUrl = apkUrl;
                         final String verLabel = tagName.isEmpty() ? ("#" + remoteCode) : tagName;
                         runOnUiThread(new Runnable() {
@@ -1133,12 +1168,35 @@ public class MainActivity extends Activity {
                             }
                         });
                     } else if (manualTrigger) {
-                        showToastOnUi("Bạn đang dùng bản mới nhất (code " + currentCode + ").");
+                        showToastOnUi("Bạn đang dùng bản mới nhất (" + (tagName.isEmpty() ? ("code " + currentCode) : tagName) + ").");
                     }
-                } catch (Exception e) {
-                    if (manualTrigger) showToastOnUi("Lỗi kiểm tra cập nhật: " + e.getMessage());
-                } finally {
-                    if (conn != null) conn.disconnect();
+                } catch (final Exception e) {
+                    if (manualTrigger) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                new AlertDialog.Builder(MainActivity.this)
+                                        .setTitle("Lỗi kiểm tra cập nhật")
+                                        .setMessage("Không thể kết nối máy chủ cập nhật (" + e.getMessage() + ").\nBạn có thể thử lại hoặc mở trình duyệt để tải trực tiếp.")
+                                        .setPositiveButton("Mở trình duyệt tải", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface dialog, int which) {
+                                                try {
+                                                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kienlt90/kienlt/releases/latest")));
+                                                } catch (Exception ignored) {}
+                                            }
+                                        })
+                                        .setNeutralButton("Thử lại", new DialogInterface.OnClickListener() {
+                                            @Override
+                                            public void onClick(DialogInterface dialog, int which) {
+                                                checkForAppUpdate(true);
+                                            }
+                                        })
+                                        .setNegativeButton("Đóng", null)
+                                        .show();
+                            }
+                        });
+                    }
                 }
             }
         }).start();

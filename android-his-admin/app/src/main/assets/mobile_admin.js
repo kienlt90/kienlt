@@ -34,7 +34,7 @@
         'footer.sec-all.footer.site-footer, .site-footer, #footer { display: none !important; }',
         'body.his-hide-menu section.sec-all.blue-color { display: none !important; }',
         /* Compact container & remove wasted gaps/whitespace */
-        'div.page-wrap, #divMain.container { width: 100% !important; max-width: 100% !important; padding: 3px 4px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
+        'div.page-wrap, #divMain.container { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; padding: 3px 4px !important; margin: 0 !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; }',
         '.row { margin-left: 0 !important; margin-right: 0 !important; }',
         '[class*="col-"] { padding-left: 3px !important; padding-right: 3px !important; }',
         '.panel, .box, .card { margin-bottom: 4px !important; border-color: #94a3b8 !important; }',
@@ -42,14 +42,7 @@
         '.form-group { margin-bottom: 3px !important; }',
         '.btn-toolbar, .btn-group { margin-bottom: 3px !important; }',
         '.btn-toolbar .btn, .toolbar .btn { padding: 4px 8px !important; font-size: 12px !important; }',
-        /* Fix 1: Keep action toolbars & nav-tabs on 1 neat scrollable row (no awkward 2-3 row wrapping!) */
-        '.btn-toolbar, .toolbar-actions, .panel-heading .btn-group-wrap {',
-        '  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;',
-        '  -webkit-overflow-scrolling: touch !important; align-items: center !important; gap: 3px !important; width: 100% !important;',
-        '}',
-        '.btn-toolbar > *, .btn-toolbar .btn-group, .btn-toolbar > .btn, .btn-toolbar > button, .btn-toolbar > a {',
-        '  float: none !important; flex-shrink: 0 !important; white-space: nowrap !important; margin: 0 !important;',
-        '}',
+        /* Fix 1: Keep action nav-tabs on 1 neat scrollable row; pure button toolbars handled safely in compactHisLayout */
         '.nav-tabs {',
         '  display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important;',
         '  -webkit-overflow-scrolling: touch !important; border-bottom: 2px solid #94a3b8 !important;',
@@ -60,12 +53,13 @@
         '.ui-jqgrid .ui-jqgrid-bdiv { height: auto !important; min-height: 110px !important; max-height: 50vh !important; }',
         'label, .control-label, th, td, span, p { color: #0f172a; }',
         '.form-control, input[type="text"], input[type="search"], input[type="number"], input[type="password"], select, textarea {',
-        '  box-sizing: border-box !important; background-color: #ffffff !important; color: #0f172a !important;',
+        '  box-sizing: border-box !important; max-width: 100% !important; min-width: 0 !important;',
+        '  background-color: #ffffff !important; color: #0f172a !important;',
         '  border: 1.5px solid #64748b !important; font-weight: 500 !important;',
         '}',
         '.form-control:focus, input:focus, select:focus, textarea:focus { border-color: #1d4ed8 !important; box-shadow: 0 0 0 2px rgba(37,99,235,0.2) !important; outline: none !important; }',
         'input[readonly], input[disabled], select[disabled] { background-color: #e2e8f0 !important; color: #1e293b !important; border-color: #94a3b8 !important; }',
-        '.btn, button { font-weight: 600 !important; }',
+        '.btn, button { font-weight: 600 !important; position: relative; z-index: 2; }',
         '.btn-default, .btn-light, .btn-secondary { background-color: #ffffff !important; color: #0f172a !important; border: 1px solid #64748b !important; }',
         '.btn-primary { background-color: #1d4ed8 !important; border-color: #1e40af !important; color: #ffffff !important; }',
         '.btn[disabled], button[disabled], .btn.disabled { opacity: 0.72 !important; color: #334155 !important; background-color: #e2e8f0 !important; border-color: #94a3b8 !important; }',
@@ -138,8 +132,11 @@
         '#his-admin-bar button.his-btn-primary { background: #2563eb !important; border-color: #60a5fa !important; }',
         '#his-admin-fab { position: fixed; bottom: 10px; right: 10px; z-index: 2147483647; width: 42px; height: 42px; border-radius: 50%; border: 2px solid #93c5fd; background: #1d4ed8; color: #fff; font-size: 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); display: none; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }',
         /* Optional Dark Mode (toggled via body.his-dark-mode) */
+        'html.his-dark-mode { color-scheme: dark; }',
         'html.his-dark-mode, body.his-dark-mode, body.his-dark-mode div.page-wrap, body.his-dark-mode #divMain, body.his-dark-mode #divMain.container, body.his-dark-mode .container, body.his-dark-mode .container-fluid, body.his-dark-mode .tab-content, body.his-dark-mode .tab-pane, body.his-dark-mode form, body.his-dark-mode fieldset, body.his-dark-mode .form-horizontal, body.his-dark-mode .row, body.his-dark-mode .ui-widget-content { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; }',
-        'body.his-dark-mode .panel, body.his-dark-mode .panel-body, body.his-dark-mode .panel-heading, body.his-dark-mode .panel-footer, body.his-dark-mode .box, body.his-dark-mode .box-body, body.his-dark-mode .box-header, body.his-dark-mode .card, body.his-dark-mode .well, body.his-dark-mode .modal-content, body.his-dark-mode .ui-dialog, body.his-dark-mode .ui-dialog-content, body.his-dark-mode .ui-widget-header, body.his-dark-mode .input-group-addon, body.his-dark-mode .btn-toolbar, body.his-dark-mode .toolbar { background-color: #1e293b !important; color: #f1f5f9 !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .panel, body.his-dark-mode .panel-body, body.his-dark-mode .panel-heading, body.his-dark-mode .panel-footer, body.his-dark-mode .box, body.his-dark-mode .box-body, body.his-dark-mode .box-header, body.his-dark-mode .card, body.his-dark-mode .well, body.his-dark-mode .modal-content, body.his-dark-mode .modal-header, body.his-dark-mode .modal-body, body.his-dark-mode .modal-footer, body.his-dark-mode .ui-dialog, body.his-dark-mode .ui-dialog-content, body.his-dark-mode .ui-widget-header, body.his-dark-mode .input-group-addon, body.his-dark-mode .btn-toolbar, body.his-dark-mode .toolbar, body.his-dark-mode .jconfirm .jconfirm-box, body.his-dark-mode .jconfirm-box, body.his-dark-mode .jconfirm-content, body.his-dark-mode .sweet-alert, body.his-dark-mode .swal2-popup, body.his-dark-mode .messager-body, body.his-dark-mode .window { background-color: #1e293b !important; color: #f1f5f9 !important; border-color: #475569 !important; }',
+        'body.his-dark-mode .jconfirm-title, body.his-dark-mode .jconfirm-content div, body.his-dark-mode .sweet-alert h2, body.his-dark-mode .sweet-alert p, body.his-dark-mode .swal2-title, body.his-dark-mode .swal2-html-container { color: #f8fafc !important; }',
+        'body.his-dark-mode .sweet-alert .sa-icon.sa-info, body.his-dark-mode .jconfirm-icon-c { color: #60a5fa !important; border-color: #60a5fa !important; background: transparent !important; }',
         'body.his-dark-mode [style*="background:#fff"], body.his-dark-mode [style*="background: #fff"], body.his-dark-mode [style*="background-color:#fff"], body.his-dark-mode [style*="background-color: #fff"], body.his-dark-mode [style*="background: white"], body.his-dark-mode [style*="background-color: white"], body.his-dark-mode [style*="background:#f"], body.his-dark-mode [style*="background: #f"], body.his-dark-mode [style*="background-color:#f"], body.his-dark-mode [style*="background-color: #f"] { background-color: #162032 !important; color: #f1f5f9 !important; }',
         'body.his-dark-mode label, body.his-dark-mode .control-label, body.his-dark-mode th, body.his-dark-mode td, body.his-dark-mode span, body.his-dark-mode p, body.his-dark-mode h1, body.his-dark-mode h2, body.his-dark-mode h3, body.his-dark-mode h4, body.his-dark-mode h5 { color: #f1f5f9 !important; }',
         'body.his-dark-mode legend, body.his-dark-mode .panel-title { color: #60a5fa !important; border-color: #334155 !important; }',
@@ -149,18 +146,22 @@
         'body.his-dark-mode .select2-dropdown, body.his-dark-mode .select2-results, body.his-dark-mode .select2-results__option { background-color: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important; }',
         'body.his-dark-mode input::placeholder, body.his-dark-mode textarea::placeholder { color: #94a3b8 !important; opacity: 1 !important; }',
         'body.his-dark-mode input[readonly], body.his-dark-mode input[disabled], body.his-dark-mode select[disabled], body.his-dark-mode textarea[disabled], body.his-dark-mode .form-control[disabled], body.his-dark-mode .form-control[readonly] { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #475569 !important; opacity: 1 !important; }',
-        'body.his-dark-mode .btn-default, body.his-dark-mode .btn-light, body.his-dark-mode .btn-secondary, body.his-dark-mode .ui-state-default { background-color: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important; }',
-        'body.his-dark-mode .btn[disabled], body.his-dark-mode button[disabled], body.his-dark-mode .btn.disabled { background-color: #1e293b !important; color: #94a3b8 !important; border-color: #334155 !important; opacity: 0.85 !important; }',
+        'body.his-dark-mode .his-dark-surface { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .btn-default, body.his-dark-mode .btn-light, body.his-dark-mode .btn-secondary, body.his-dark-mode .ui-state-default, body.his-dark-mode button:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger):not(#his-admin-fab):not(.his-bar-btn), body.his-dark-mode .btn:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger), body.his-dark-mode .btn-group > button:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger), body.his-dark-mode .btn-group > a:not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-warning):not(.btn-danger) { background-color: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important; }',
+        'body.his-dark-mode button:not(#his-admin-fab):not(.his-bar-btn) span, body.his-dark-mode .btn span, body.his-dark-mode .btn-group > a span { color: inherit !important; }',
+        'body.his-dark-mode .btn[disabled], body.his-dark-mode button[disabled], body.his-dark-mode .btn.disabled { background-color: #1e293b !important; color: #94a3b8 !important; border-color: #334155 !important; opacity: 0.9 !important; }',
         'body.his-dark-mode .btn-primary, body.his-dark-mode .btn-info, body.his-dark-mode .btn-success, body.his-dark-mode .btn-warning, body.his-dark-mode .btn-danger { color: #ffffff !important; }',
         'body.his-dark-mode .nav-tabs { border-bottom-color: #334155 !important; background-color: #0f172a !important; }',
         'body.his-dark-mode .nav-tabs > li > a { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }',
         'body.his-dark-mode .nav-tabs > li.active > a { background: #2563eb !important; color: #ffffff !important; border-color: #3b82f6 !important; }',
-        'body.his-dark-mode .ui-jqgrid, body.his-dark-mode .ui-jqgrid-view, body.his-dark-mode .ui-jqgrid-bdiv, body.his-dark-mode .ui-jqgrid-pager { background: #0f172a !important; border-color: #334155 !important; color: #f1f5f9 !important; }',
-        'body.his-dark-mode .ui-jqgrid .ui-jqgrid-htable th { background: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .ui-jqgrid, body.his-dark-mode .ui-jqgrid-view, body.his-dark-mode .ui-jqgrid-bdiv, body.his-dark-mode .ui-jqgrid-pager, body.his-dark-mode .ui-jqgrid .ui-jqgrid-titlebar { background: #0f172a !important; border-color: #334155 !important; color: #f1f5f9 !important; }',
+        'body.his-dark-mode .ui-jqgrid .ui-jqgrid-htable th, body.his-dark-mode .ui-jqgrid .ui-search-toolbar th, body.his-dark-mode .ui-jqgrid .ui-search-toolbar td, body.his-dark-mode .ui-jqgrid .ui-search-table td { background: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }',
+        'body.his-dark-mode .ui-jqgrid .ui-search-toolbar a.clearsearchclass { color: #f87171 !important; background: transparent !important; }',
         'body.his-dark-mode .ui-jqgrid .ui-jqgrid-htable th div { color: #f8fafc !important; }',
-        'body.his-dark-mode .ui-jqgrid tr.jqgrow td { background: #0f172a !important; color: #f1f5f9 !important; border-color: #1e293b !important; }',
-        'body.his-dark-mode .ui-jqgrid tr.jqgrow:nth-child(even) td { background: #162032 !important; }',
-        'body.his-dark-mode .ui-jqgrid tr.ui-state-highlight td { background: #1e3a8a !important; color: #ffffff !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.jqgroup td, body.his-dark-mode .ui-jqgrid tr.jqghead td, body.his-dark-mode .ui-jqgrid tr.jqfoot td { background-color: #1e293b !important; color: #93c5fd !important; border-color: #334155 !important; font-weight: 700 !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.jqgrow td, body.his-dark-mode .ui-jqgrid table.ui-jqgrid-btable td { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #1e293b !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.jqgrow:nth-child(even) td { background-color: #162032 !important; }',
+        'body.his-dark-mode .ui-jqgrid tr.ui-state-highlight td { background-color: #1e3a8a !important; color: #ffffff !important; }',
         'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu, body.his-dark-mode .dropdown.his-sticky-open > .dropdown-menu { background: #1e293b !important; border-color: #60a5fa !important; }',
         'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu a, body.his-dark-mode .dropdown.his-sticky-open > .dropdown-menu a, body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu button { color: #f8fafc !important; }',
         'body.his-dark-mode .btn-group.his-sticky-open > .dropdown-menu li { border-bottom-color: #334155 !important; }'
@@ -437,11 +438,12 @@
       // Fix 1 & 2 runtime cleanup: single-row any multi-button toolbar & collapse empty tall spacer boxes (red box 2)
       function compactHisLayout() {
         try {
-          // 1. Find any toolbar container with >= 5 buttons/btn-groups (like Ký số / In ấn / DS Khám...) and make it 1 scrollable row
+          // 1. Find any pure button toolbar (>= 6 buttons, NO form inputs/selects) and make it 1 scrollable row
           var candidates = doc.querySelectorAll('div, td');
           for (var i = 0; i < candidates.length; i++) {
             var box = candidates[i];
             if (box.closest('#his-admin-bar, section.sec-all.blue-color, .ui-jqgrid, .nav-tabs')) continue;
+            if (box.querySelector('input, select, textarea')) continue;
             var directBtns = box.querySelectorAll(':scope > button, :scope > a.btn, :scope > .btn-group, :scope > div > button');
             if (directBtns.length >= 6 && box.offsetHeight > 50 && box.offsetHeight < 180) {
               box.style.setProperty('display', 'flex', 'important');
@@ -460,25 +462,17 @@
             }
           }
 
-          // 2. Collapse empty tall gray/white spacer boxes next to search bars (eliminates blank gap above jqGrid)
-          var divs = doc.querySelectorAll('div, td');
+          // 2. Safely collapse only truly empty spacer divs (never hide td, links, icons, or buttons)
+          var divs = doc.querySelectorAll('div');
           for (var j = 0; j < divs.length; j++) {
             var d = divs[j];
             if (d.closest('.ui-jqgrid, #his-admin-bar, section.sec-all.blue-color')) continue;
             if (d.offsetHeight >= 95 && d.offsetHeight <= 350 && d.offsetWidth > 30 && d.offsetWidth < 260) {
               var txt = (d.textContent || '').replace(/\s+/g, '');
-              var hasInput = d.querySelector('input, select, textarea, button, table, canvas, svg');
-              var hasRealImg = false;
-              var imgs = d.querySelectorAll('img');
-              for (var k = 0; k < imgs.length; k++) {
-                if (imgs[k].src && imgs[k].src.indexOf('no') === -1 && imgs[k].src.indexOf('avatar') === -1) {
-                  hasRealImg = true;
-                }
-              }
-              if (txt.length === 0 && !hasInput && !hasRealImg) {
+              var hasInteractive = d.querySelector('a, i, span, img, input, select, textarea, button, table, canvas, svg');
+              if (txt.length === 0 && d.children.length === 0 && !hasInteractive) {
                 d.style.setProperty('height', 'auto', 'important');
                 d.style.setProperty('min-height', '0', 'important');
-                d.style.setProperty('display', 'none', 'important');
               }
             }
           }
@@ -517,14 +511,57 @@
         new win.MutationObserver(attachToIframes).observe(doc.body, { childList: true, subtree: true });
       }
 
+      // Auto-detect and darken any custom VNPT-HIS light/white surfaces (patient info banner, search wrappers, etc.)
+      var darkScanTimer = null;
+      function scanDarkSurfaces() {
+        if (!doc.body || localStorage.getItem('his_dark_mode') !== '1') return;
+        try {
+          var nodes = doc.querySelectorAll('div, section, form, fieldset, table, tbody, tr, td, th, header, footer, ul, p');
+          for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            if (el.id === 'his-admin-bar' || el.id === 'his-admin-fab') continue;
+            if (el.closest && el.closest('#his-admin-bar, .dropdown-menu, .select2-dropdown, .btn, button')) continue;
+            if (el.classList.contains('btn') || el.classList.contains('btn-primary') || el.classList.contains('ui-state-highlight') || el.classList.contains('his-dark-surface')) continue;
+            var bg = win.getComputedStyle(el).backgroundColor;
+            if (!bg || bg === 'transparent') continue;
+            var m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
+            if (!m) continue;
+            var r = parseInt(m[1], 10), g = parseInt(m[2], 10), b = parseInt(m[3], 10);
+            var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+            if (a >= 0.25 && r >= 185 && g >= 185 && b >= 185 && (Math.max(r, g, b) - Math.min(r, g, b) <= 35)) {
+              el.classList.add('his-dark-surface');
+            }
+          }
+        } catch (e) {}
+      }
+
       // Apply saved Dark Mode preference (for both top window and iframes)
       function applyDarkModeState() {
         var isDark = localStorage.getItem('his_dark_mode') === '1';
         doc.documentElement.classList.toggle('his-dark-mode', isDark);
         if (doc.body) doc.body.classList.toggle('his-dark-mode', isDark);
+        if (isDark) scanDarkSurfaces();
+        try {
+          var frames = doc.querySelectorAll('iframe');
+          for (var i = 0; i < frames.length; i++) {
+            var fDoc = frames[i].contentDocument;
+            if (fDoc) {
+              fDoc.documentElement.classList.toggle('his-dark-mode', isDark);
+              if (fDoc.body) fDoc.body.classList.toggle('his-dark-mode', isDark);
+            }
+          }
+        } catch (e) {}
         return isDark;
       }
       applyDarkModeState();
+      if (win.MutationObserver && doc.body) {
+        new win.MutationObserver(function () {
+          if (localStorage.getItem('his_dark_mode') === '1') {
+            if (darkScanTimer) clearTimeout(darkScanTimer);
+            darkScanTimer = setTimeout(scanDarkSurfaces, 60);
+          }
+        }).observe(doc.body, { childList: true, subtree: true });
+      }
 
       if (!isTop) {
         if (win.HisNative && typeof win.HisNative.printPage === 'function') {
@@ -686,7 +723,7 @@
         var b = doc.createElement('button');
         b.type = 'button';
         b.textContent = label;
-        if (cls) b.className = cls;
+        b.className = 'his-bar-btn' + (cls ? ' ' + cls : '');
         b.onclick = fn;
         bar.appendChild(b);
         return b;
