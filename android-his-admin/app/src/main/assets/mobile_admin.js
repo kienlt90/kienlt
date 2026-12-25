@@ -542,14 +542,28 @@
           } catch (err) {}
         }
 
-        // On login.jsp or other pages, show a compact "Đổi Server" button so user can switch hospital URL before logging in
+        // On login.jsp or other pages, show compact buttons to pick account, import CSV, or switch hospital server
         if (win.HisNative && typeof win.HisNative.openSiteSwitcher === 'function') {
-          var loginSwitchBtn = doc.createElement('button');
-          loginSwitchBtn.type = 'button';
-          loginSwitchBtn.textContent = '🌐 Đổi Server HIS';
-          loginSwitchBtn.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:2147483647;padding:8px 14px;border-radius:999px;border:1px solid #60a5fa;background:#0f172a;color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.3);';
-          loginSwitchBtn.onclick = function () { win.HisNative.openSiteSwitcher(); };
-          doc.body.appendChild(loginSwitchBtn);
+          var loginBar = doc.createElement('div');
+          loginBar.style.cssText = 'position:fixed;bottom:10px;right:10px;z-index:2147483647;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;';
+
+          function makeLoginBtn(txt, bg, onClick) {
+            var b = doc.createElement('button');
+            b.type = 'button';
+            b.textContent = txt;
+            b.style.cssText = 'padding:8px 12px;border-radius:999px;border:1px solid #60a5fa;background:' + bg + ';color:#fff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.3);';
+            b.onclick = onClick;
+            loginBar.appendChild(b);
+          }
+
+          if (typeof win.HisNative.openAccountPicker === 'function') {
+            makeLoginBtn('👤 Chọn TK', '#1d4ed8', function () { win.HisNative.openAccountPicker(win.location.origin); });
+          }
+          if (typeof win.HisNative.openImportCreds === 'function') {
+            makeLoginBtn('📥 Nhập file TK', '#0f766e', function () { win.HisNative.openImportCreds(); });
+          }
+          makeLoginBtn('🌐 Đổi Server', '#0f172a', function () { win.HisNative.openSiteSwitcher(); });
+          doc.body.appendChild(loginBar);
         }
         return;
       }

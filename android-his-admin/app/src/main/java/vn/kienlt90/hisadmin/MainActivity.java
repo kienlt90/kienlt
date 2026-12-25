@@ -56,6 +56,8 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,6 +68,7 @@ public class MainActivity extends Activity {
     private static final String KEY_CURRENT_URL = "current_his_url";
     private static final String KEY_SAVED_URLS = "saved_his_urls";
     private static final String RELEASE_API_URL = "https://api.github.com/repos/kienlt90/kienlt/releases/latest";
+    private static final int REQ_IMPORT_CREDS = 9001;
 
     private WebView webView;
     private String injectedJs = "";
@@ -115,6 +118,9 @@ public class MainActivity extends Activity {
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            wv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+        }
 
         wv.addJavascriptInterface(new JsBridge(wv), "HisNative");
 
@@ -354,14 +360,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void saveLoginCred(String origin, String user, String pass) {
-            try {
-                if (origin == null || user == null || user.isEmpty()) return;
-                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                JSONObject obj = new JSONObject();
-                obj.put("u", user);
-                obj.put("p", pass != null ? pass : "");
-                prefs.edit().putString("cred_" + origin, obj.toString()).apply();
-            } catch (Exception ignored) {}
+            saveCredInternal(origin, user, pass);
         }
 
         @JavascriptInterface
@@ -374,6 +373,320 @@ public class MainActivity extends Activity {
                 return "";
             }
         }
+
+        @JavascriptInterface
+        public void openImportCreds() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    showImportOptionsDialog();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAccountPicker(final String origin) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    showAccountPickerDialog(origin);
+                }
+            });
+        }
+    }
+
+    private void saveCredInternal(String origin, String user, String pass) {
+        try {
+            if (origin == null || user == null || user.isEmpty()) return;
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            JSONObject obj = new JSONObject();
+            obj.put("u", user);
+            obj.put("p", pass != null ? pass : "");
+
+            // Also keep per-origin list of accounts so user can switch between multiple accounts on the same server
+            JSONArray list = getCredList(origin);
+            JSONArray updated = new JSONArray();
+            updated.put(obj);
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.getJSONObject(i);
+                if (!user.equals(item.optString("u", ""))) {
+                    updated.put(item);
+                }
+            }
+            prefs.edit()
+                    .putString("cred_" + origin, obj.toString())
+                    .putString("cred_list_" + origin, updated.toString())
+                    .apply();
+        } catch (Exception ignored) {}
+    }
+
+    private JSONArray getCredList(String origin) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String raw = prefs.getString("cred_list_" + origin, null);
+        if (raw != null) {
+            try { return new JSONArray(raw); } catch (Exception ignored) {}
+        }
+        JSONArray arr = new JSONArray();
+        String single = prefs.getString("cred_" + origin, "");
+        if (!single.isEmpty()) {
+            try { arr.put(new JSONObject(single)); } catch (Exception ignored) {}
+        }
+        return arr;
+    }
+
+    private void showAccountPickerDialog(final String origin) {
+        try {
+            final JSONArray list = getCredList(origin);
+            if (list.length() == 0) {
+                Toast.makeText(this, "Chưa có tài khoản lưu cho server này. Bấm 'Nhập TK' để nạp từ file CSV.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] items = new String[list.length()];
+            for (int i = 0; i < list.length(); i++) {
+                items[i] = "👤 " + list.getJSONObject(i).optString("u", "");
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle("Chọn tài khoản (" + Uri.parse(origin).getHost() + ")")
+                    .setItems(items, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            try {
+                                JSONObject chosen = list.getJSONObject(which);
+                                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                        .putString("cred_" + origin, chosen.toString())
+                                        .apply();
+                                String uJs = JSONObject.quote(chosen.optString("u", ""));
+                                String pJs = JSONObject.quote(chosen.optString("p", ""));
+                                String fillJs = "(function(){var p=document.querySelector('input[type=\"password\"]');var ts=document.querySelectorAll('input[type=\"text\"],input:not([type])');for(var i=0;i<ts.length;i++){if(ts[i].offsetParent!==null){ts[i].value=" + uJs + ";break;}}if(p)p.value=" + pJs + ";})();";
+                                webView.evaluateJavascript(fillJs, null);
+                            } catch (Exception ignored) {}
+                        }
+                    })
+                    .setNeutralButton("📥 Nhập file TK", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            launchCredFilePicker();
+                        }
+                    })
+                    .setNegativeButton("Đóng", null)
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Lỗi chọn tài khoản: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showImportOptionsDialog() {
+        String[] opts = new String[]{
+                "📋 Dán nhanh (Copy từ Zalo / Ghi chú)",
+                "📁 Chọn file .csv / .txt trên máy"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Nhập tài khoản đăng nhập")
+                .setItems(opts, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            showPasteCredsDialog();
+                        } else {
+                            launchCredFilePicker();
+                        }
+                    }
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
+    private void showPasteCredsDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(36, 20, 36, 10);
+
+        TextView hint = new TextView(this);
+        hint.setText("Dán mỗi dòng 1 tài khoản (ngăn cách bằng dấu phẩy, | hoặc Tab):\n• url,username,password\n• hoặc chỉ: username,password (lưu cho server đang mở)");
+        hint.setTextSize(12f);
+        hint.setPadding(0, 0, 0, 12);
+        layout.addView(hint);
+
+        final EditText etPaste = new EditText(this);
+        etPaste.setHint("Dán danh sách vào đây...");
+        etPaste.setMinLines(6);
+        etPaste.setMaxLines(12);
+        etPaste.setGravity(Gravity.TOP | Gravity.START);
+        layout.addView(etPaste);
+
+        new AlertDialog.Builder(this)
+                .setTitle("📋 Dán danh sách tài khoản")
+                .setView(layout)
+                .setPositiveButton("Lưu tài khoản", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String raw = etPaste.getText().toString();
+                        if (raw.trim().isEmpty()) return;
+                        try {
+                            String curOrigin = getCurrentHisUrl();
+                            try {
+                                Uri cu = Uri.parse(curOrigin);
+                                curOrigin = cu.getScheme() + "://" + cu.getAuthority();
+                            } catch (Exception ignored) {}
+                            importCredsFromReader(new BufferedReader(new java.io.StringReader(raw)), curOrigin);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "Lỗi đọc nội dung: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
+
+    private void launchCredFilePicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQ_IMPORT_CREDS);
+        } catch (Exception e) {
+            Toast.makeText(this, "Không mở được trình chọn file: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_IMPORT_CREDS && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            importCredsFromUri(data.getData());
+        }
+    }
+
+    private List<String> parseCsvLine(String line, char sep) {
+        List<String> cols = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    cur.append('"');
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (c == sep && !inQuotes) {
+                cols.add(cur.toString().trim());
+                cur.setLength(0);
+            } else {
+                cur.append(c);
+            }
+        }
+        cols.add(cur.toString().trim());
+        return cols;
+    }
+
+    private void importCredsFromUri(Uri uri) {
+        try (InputStream is = getContentResolver().openInputStream(uri);
+             BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String curOrigin = getCurrentHisUrl();
+            try {
+                Uri cu = Uri.parse(curOrigin);
+                curOrigin = cu.getScheme() + "://" + cu.getAuthority();
+            } catch (Exception ignored) {}
+            importCredsFromReader(br, curOrigin);
+        } catch (Exception e) {
+            Toast.makeText(this, "Lỗi đọc file TK: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importCredsFromReader(BufferedReader br, String fallbackOrigin) throws Exception {
+        List<String[]> parsedRows = new ArrayList<>();
+        String line;
+        int idxName = -1, idxUrl = -1, idxUser = -1, idxPass = -1;
+        boolean headerChecked = false;
+        char sep = ',';
+
+        while ((line = br.readLine()) != null) {
+            line = line.replace("\uFEFF", "").trim();
+            if (line.isEmpty()) continue;
+            if (!headerChecked) {
+                headerChecked = true;
+                if (line.contains("|") && !line.contains(",")) sep = '|';
+                else if (line.contains(";") && !line.contains(",")) sep = ';';
+                else if (line.contains("\t") && !line.contains(",")) sep = '\t';
+                List<String> hdr = parseCsvLine(line.toLowerCase(), sep);
+                if (hdr.contains("url") || hdr.contains("username") || hdr.contains("password")) {
+                    idxName = hdr.indexOf("name");
+                    idxUrl = hdr.indexOf("url");
+                    idxUser = hdr.indexOf("username");
+                    idxPass = hdr.indexOf("password");
+                    continue;
+                }
+            }
+            char lineSep = sep;
+            if (line.contains("|") && !line.contains(",")) lineSep = '|';
+            else if (line.contains("\t") && !line.contains(",")) lineSep = '\t';
+            else if (line.contains(";") && !line.contains(",")) lineSep = ';';
+
+            List<String> cols = parseCsvLine(line, lineSep);
+            String uUrl = "", uName = "", uUser = "", uPass = "";
+            if (idxUrl >= 0 && idxUser >= 0 && idxPass >= 0) {
+                if (cols.size() <= Math.max(idxUrl, Math.max(idxUser, idxPass))) continue;
+                uUrl = cols.get(idxUrl);
+                uUser = cols.get(idxUser);
+                uPass = cols.get(idxPass);
+                if (idxName >= 0 && idxName < cols.size()) uName = cols.get(idxName);
+            } else if (cols.size() >= 3) {
+                if (cols.size() >= 4 && (cols.get(1).contains("http") || cols.get(1).contains("."))) {
+                    uName = cols.get(0); uUrl = cols.get(1); uUser = cols.get(2); uPass = cols.get(3);
+                } else {
+                    uUrl = cols.get(0); uUser = cols.get(1); uPass = cols.get(2);
+                }
+            } else if (cols.size() == 2) {
+                // Simple 2-column format: username,password -> bind to current active server
+                uUrl = fallbackOrigin;
+                uUser = cols.get(0);
+                uPass = cols.get(1);
+            }
+            if (!uUrl.isEmpty() && !uUser.isEmpty()) {
+                parsedRows.add(new String[]{uName, uUrl, uUser, uPass});
+            }
+        }
+
+        boolean hasVncare = false;
+        for (String[] r : parsedRows) {
+            if (r[1].toLowerCase().contains("vncare") || r[1].toLowerCase().contains("vnpthis")) {
+                hasVncare = true;
+                break;
+            }
+        }
+
+        JSONArray sites = getSavedSites();
+        int imported = 0, addedSites = 0;
+        for (String[] r : parsedRows) {
+            String sName = r[0], rawUrl = r[1], user = r[2], pass = r[3];
+            if (hasVncare && !rawUrl.toLowerCase().contains("vncare") && !rawUrl.toLowerCase().contains("vnpthis")) {
+                continue;
+            }
+            if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) rawUrl = "https://" + rawUrl;
+            Uri parsedUri = Uri.parse(rawUrl);
+            String origin = parsedUri.getScheme() + "://" + parsedUri.getAuthority();
+            saveCredInternal(origin, user, pass);
+            imported++;
+
+            boolean exists = false;
+            String host = parsedUri.getHost() != null ? parsedUri.getHost() : "";
+            for (int i = 0; i < sites.length(); i++) {
+                if (sites.getJSONObject(i).optString("url", "").contains(host)) { exists = true; break; }
+            }
+            if (!exists && !host.isEmpty()) {
+                JSONObject siteObj = new JSONObject();
+                siteObj.put("name", sName.isEmpty() ? host : sName);
+                siteObj.put("url", rawUrl);
+                sites.put(siteObj);
+                addedSites++;
+            }
+        }
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_SAVED_URLS, sites.toString()).apply();
+
+        Toast.makeText(this, "Đã nhập " + imported + " tài khoản" + (addedSites > 0 ? (" + " + addedSites + " server mới") : "") + "!", Toast.LENGTH_LONG).show();
+        webView.reload();
     }
 
     private String getCurrentHisUrl() {
@@ -432,6 +745,12 @@ public class MainActivity extends Activity {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
                             showAddSiteDialog();
+                        }
+                    })
+                    .setNeutralButton("📥 Nhập file TK", new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            launchCredFilePicker();
                         }
                     })
                     .setNegativeButton("Đóng", null)
